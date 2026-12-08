@@ -148,6 +148,8 @@ export default class GameScene extends Phaser.Scene {
       frameWidth: 32,
       frameHeight: 48,
     });
+    // Temporary static hamster image for testing character integration.
+    this.load.image("hamster", "/assets/hamster.png");
   }
 
   create() {
@@ -529,6 +531,8 @@ export default class GameScene extends Phaser.Scene {
 
     // 🎮 Controls
     this.cursors = this.input.keyboard.createCursorKeys();
+    this.hamsterToggleKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.H);
+    this.hamsterMode = false;
     this.wasInAir = false;
 
     // 🎞️ Animations (shared by the whole game, so only create them the first time a level starts)
@@ -1696,6 +1700,21 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
 
+    // Press H to switch between the original animated hero and the static hamster test image.
+    if (Phaser.Input.Keyboard.JustDown(this.hamsterToggleKey)) {
+      this.hamsterMode = !this.hamsterMode;
+      if (this.hamsterMode) {
+        this.player.setTexture("hamster");
+        this.player.setDisplaySize(56, 56);
+        this.player.body.setSize(42, 42, true);
+      } else {
+        this.player.setTexture("player");
+        this.player.setDisplaySize(32, 48);
+        this.player.body.setSize(32, 48, true);
+        if (!this.hamsterMode) this.player.anims.play("idle", true);
+      }
+    }
+
     // Movement — keyboard OR mobile buttons
     const goLeft = this.cursors.left.isDown || this.mobileLeft;
     const goRight = this.cursors.right.isDown || this.mobileRight;
@@ -1706,7 +1725,7 @@ export default class GameScene extends Phaser.Scene {
 
     if (goLeft) {
       this.player.setVelocityX(-runSpeed);
-      this.player.anims.play("walk", true);
+      if (!this.hamsterMode) this.player.anims.play("walk", true);
       this.player.setFlipX(false);
     } else if (goRight) {
       this.player.setVelocityX(runSpeed);
@@ -1966,7 +1985,7 @@ export default class GameScene extends Phaser.Scene {
   walkOffScreen() {
     const body = this.player.body;
     this.player.setVelocityX(220);
-    this.player.anims.play("walk", true);
+    if (!this.hamsterMode) this.player.anims.play("walk", true);
     this.player.setFlipX(true);
     body.setGravityY(
       body.velocity.y > 0 && !body.touching.down ? FALL_GRAVITY : RISE_GRAVITY,
