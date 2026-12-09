@@ -1712,6 +1712,7 @@ export default class GameScene extends Phaser.Scene {
     displayHeight,
     footOffset = 0,
   ) {
+    const bodyBottom = this.player.body.bottom;
     this.player.setTexture(texture, frame);
     this.player.setDisplaySize(displayWidth, displayHeight);
 
@@ -1725,6 +1726,27 @@ export default class GameScene extends Phaser.Scene {
       );
     }
     this.player.body.updateFromGameObject();
+    this.player.y += bodyBottom - this.player.body.bottom;
+    this.player.body.updateFromGameObject();
+  }
+
+  playHamsterRun() {
+    if (
+      this.player.anims.isPlaying &&
+      this.player.anims.currentAnim?.key === "hamster-run"
+    ) {
+      return;
+    }
+
+    this.player.anims.stop();
+    this.setPlayerAppearance(
+      "hamsterRun",
+      0,
+      HAMSTER_DISPLAY_SIZE,
+      HAMSTER_DISPLAY_SIZE,
+      HAMSTER_FOOT_OFFSET,
+    );
+    this.player.anims.play("hamster-run");
   }
 
   update() {
@@ -1774,20 +1796,7 @@ export default class GameScene extends Phaser.Scene {
       this.player.setVelocityX(-runSpeed);
 
       if (this.hamsterMode) {
-        if (
-          !this.player.anims.isPlaying ||
-          this.player.anims.currentAnim?.key !== "hamster-run"
-        ) {
-          this.player.anims.stop();
-          this.setPlayerAppearance(
-            "hamsterRun",
-            0,
-            HAMSTER_DISPLAY_SIZE,
-            HAMSTER_DISPLAY_SIZE,
-            HAMSTER_FOOT_OFFSET,
-          );
-          this.player.anims.play("hamster-run");
-        }
+        this.playHamsterRun();
       } else {
         this.player.anims.play("walk", true);
       }
@@ -1797,20 +1806,7 @@ export default class GameScene extends Phaser.Scene {
       this.player.setVelocityX(runSpeed);
 
       if (this.hamsterMode) {
-        if (
-          !this.player.anims.isPlaying ||
-          this.player.anims.currentAnim?.key !== "hamster-run"
-        ) {
-          this.player.anims.stop();
-          this.setPlayerAppearance(
-            "hamsterRun",
-            0,
-            HAMSTER_DISPLAY_SIZE,
-            HAMSTER_DISPLAY_SIZE,
-            HAMSTER_FOOT_OFFSET,
-          );
-          this.player.anims.play("hamster-run");
-        }
+        this.playHamsterRun();
       } else {
         this.player.anims.play("walk", true);
       }
@@ -2083,8 +2079,9 @@ export default class GameScene extends Phaser.Scene {
   walkOffScreen() {
     const body = this.player.body;
     this.player.setVelocityX(220);
-    if (!this.hamsterMode) this.player.anims.play("walk", true);
-    this.player.setFlipX(true);
+    if (this.hamsterMode) this.playHamsterRun();
+    else this.player.anims.play("walk", true);
+    this.player.setFlipX(!this.hamsterMode);
     body.setGravityY(
       body.velocity.y > 0 && !body.touching.down ? FALL_GRAVITY : RISE_GRAVITY,
     );
