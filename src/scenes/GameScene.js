@@ -137,6 +137,8 @@ const ENEMY_PICTURE_SIZE = 72; // big enough for the largest enemy drawing, with
 // its speed (a faster skeleton takes quicker steps, and it stands still when it stops).
 const SKELETON_POSES = 8;
 const SKELETON_STRIDE = 34;
+const HAMSTER_DISPLAY_SIZE = 64;
+const HAMSTER_FOOT_OFFSET = 3;
 
 export default class GameScene extends Phaser.Scene {
   constructor() {
@@ -280,18 +282,6 @@ export default class GameScene extends Phaser.Scene {
       bg.setScrollFactor(0.1);
     }
 
-    // Hamster running animation
-    if (!this.anims.exists("hamster-run")) {
-      this.anims.create({
-        key: "hamster-run",
-        frames: this.anims.generateFrameNumbers("hamsterRun", {
-          start: 0,
-          end: 7,
-        }),
-        frameRate: 12,
-        repeat: -1,
-      });
-    }
     // ☁️ Clouds (only on the plain sky levels, not in the cave or under the sea)
     if (!levelData.theme) {
       const cloudGraphics = this.add.graphics();
@@ -1715,6 +1705,28 @@ export default class GameScene extends Phaser.Scene {
     this.progressBar.strokeRect(left, 20, 400, 12);
   }
 
+  setPlayerAppearance(
+    texture,
+    frame,
+    displayWidth,
+    displayHeight,
+    footOffset = 0,
+  ) {
+    this.player.setTexture(texture, frame);
+    this.player.setDisplaySize(displayWidth, displayHeight);
+
+    const scaleX = Math.abs(this.player.scaleX);
+    const scaleY = Math.abs(this.player.scaleY);
+    this.player.body.setSize(32 / scaleX, 48 / scaleY, true);
+    if (footOffset) {
+      this.player.body.setOffset(
+        this.player.body.offset.x,
+        this.player.body.offset.y - footOffset / scaleY,
+      );
+    }
+    this.player.body.updateFromGameObject();
+  }
+
   update() {
     if (this.gameOver) return;
 
@@ -1731,31 +1743,22 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
 
-    // Press H to switch between the original animated hero and the static hamster test image.
+    // Press H to switch between the original hero and the hamster.
     if (Phaser.Input.Keyboard.JustDown(this.hamsterToggleKey)) {
       this.hamsterMode = !this.hamsterMode;
       this.player.anims.stop();
 
       if (this.hamsterMode) {
-        this.player.setTexture("hamster");
-        this.player.setDisplaySize(48, 48);
-        const scaleX = Math.abs(this.player.scaleX);
-        const scaleY = Math.abs(this.player.scaleY);
-        const bodyWidth = 32 / scaleX;
-        const bodyHeight = 44 / scaleY;
-        this.player.body.setSize(bodyWidth, bodyHeight, false);
-        this.player.body.setOffset(
-          (this.player.frame.realWidth - bodyWidth) / 2,
-          0,
+        this.setPlayerAppearance(
+          "hamster",
+          undefined,
+          HAMSTER_DISPLAY_SIZE,
+          HAMSTER_DISPLAY_SIZE,
         );
       } else {
-        this.player.setTexture("player");
-        this.player.setDisplaySize(32, 48);
-        this.player.body.setSize(32, 48, true);
+        this.setPlayerAppearance("player", undefined, 32, 48);
         this.player.anims.play("idle", true);
       }
-
-      this.player.body.updateFromGameObject();
     }
 
     // Movement — keyboard OR mobile buttons
@@ -1766,51 +1769,64 @@ export default class GameScene extends Phaser.Scene {
     const inQuicksand = this.time.now < (this.inQuicksandUntil || 0);
     const runSpeed = inQuicksand ? 90 : 220;
 
-    const isGrounded =
-      this.player.body.blocked.down || this.player.body.touching.down;
-
     if (goLeft) {
       this.player.setVelocityX(-runSpeed);
 
       if (this.hamsterMode) {
-        if (isGrounded) {
-          this.player.anims.play("hamster-run", true);
-        } else {
+        if (
+          !this.player.anims.isPlaying ||
+          this.player.anims.currentAnim?.key !== "hamster-run"
+        ) {
           this.player.anims.stop();
-          if (this.player.texture.key !== "hamster") {
-            this.player.setTexture("hamster");
-          }
+          this.setPlayerAppearance(
+            "hamsterRun",
+            0,
+            HAMSTER_DISPLAY_SIZE,
+            HAMSTER_DISPLAY_SIZE,
+            HAMSTER_FOOT_OFFSET,
+          );
+          this.player.anims.play("hamster-run");
         }
       } else {
         this.player.anims.play("walk", true);
       }
 
-      this.player.setFlipX(false);
+      this.player.setFlipX(this.hamsterMode);
     } else if (goRight) {
       this.player.setVelocityX(runSpeed);
 
       if (this.hamsterMode) {
-        if (isGrounded) {
-          this.player.anims.play("hamster-run", true);
-        } else {
+        if (
+          !this.player.anims.isPlaying ||
+          this.player.anims.currentAnim?.key !== "hamster-run"
+        ) {
           this.player.anims.stop();
-          if (this.player.texture.key !== "hamster") {
-            this.player.setTexture("hamster");
-          }
+          this.setPlayerAppearance(
+            "hamsterRun",
+            0,
+            HAMSTER_DISPLAY_SIZE,
+            HAMSTER_DISPLAY_SIZE,
+            HAMSTER_FOOT_OFFSET,
+          );
+          this.player.anims.play("hamster-run");
         }
       } else {
         this.player.anims.play("walk", true);
       }
 
-      this.player.setFlipX(true);
+      this.player.setFlipX(!this.hamsterMode);
     } else {
       this.player.setVelocityX(0);
 
       if (this.hamsterMode) {
-        this.player.anims.stop();
-
         if (this.player.texture.key !== "hamster") {
-          this.player.setTexture("hamster");
+          this.player.anims.stop();
+          this.setPlayerAppearance(
+            "hamster",
+            undefined,
+            HAMSTER_DISPLAY_SIZE,
+            HAMSTER_DISPLAY_SIZE,
+          );
         }
       } else {
         this.player.anims.play("idle", true);
