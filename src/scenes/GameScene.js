@@ -150,6 +150,10 @@ export default class GameScene extends Phaser.Scene {
     });
     // Temporary static hamster image for testing character integration.
     this.load.image("hamster", "/assets/hamster.png");
+    this.load.spritesheet("hamsterRun", "/assets/hamster-run.png", {
+      frameWidth: 440,
+      frameHeight: 440,
+    });
   }
 
   create() {
@@ -276,6 +280,18 @@ export default class GameScene extends Phaser.Scene {
       bg.setScrollFactor(0.1);
     }
 
+    // Hamster running animation
+    if (!this.anims.exists("hamster-run")) {
+      this.anims.create({
+        key: "hamster-run",
+        frames: this.anims.generateFrameNumbers("hamsterRun", {
+          start: 0,
+          end: 7,
+        }),
+        frameRate: 12,
+        repeat: -1,
+      });
+    }
     // ☁️ Clouds (only on the plain sky levels, not in the cave or under the sea)
     if (!levelData.theme) {
       const cloudGraphics = this.add.graphics();
@@ -531,7 +547,9 @@ export default class GameScene extends Phaser.Scene {
 
     // 🎮 Controls
     this.cursors = this.input.keyboard.createCursorKeys();
-    this.hamsterToggleKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.H);
+    this.hamsterToggleKey = this.input.keyboard.addKey(
+      Phaser.Input.Keyboard.KeyCodes.H,
+    );
     this.hamsterMode = false;
     this.wasInAir = false;
 
@@ -541,6 +559,19 @@ export default class GameScene extends Phaser.Scene {
         key: "walk",
         frames: this.anims.generateFrameNumbers("player", { start: 0, end: 3 }),
         frameRate: 10,
+        repeat: -1,
+      });
+    }
+
+    // Hamster running animation
+    if (!this.anims.exists("hamster-run")) {
+      this.anims.create({
+        key: "hamster-run",
+        frames: this.anims.generateFrameNumbers("hamsterRun", {
+          start: 0,
+          end: 7,
+        }),
+        frameRate: 12,
         repeat: -1,
       });
     }
@@ -1735,19 +1766,56 @@ export default class GameScene extends Phaser.Scene {
     const inQuicksand = this.time.now < (this.inQuicksandUntil || 0);
     const runSpeed = inQuicksand ? 90 : 220;
 
+    const isGrounded =
+      this.player.body.blocked.down || this.player.body.touching.down;
+
     if (goLeft) {
       this.player.setVelocityX(-runSpeed);
-      if (!this.hamsterMode) this.player.anims.play("walk", true);
+
+      if (this.hamsterMode) {
+        if (isGrounded) {
+          this.player.anims.play("hamster-run", true);
+        } else {
+          this.player.anims.stop();
+          if (this.player.texture.key !== "hamster") {
+            this.player.setTexture("hamster");
+          }
+        }
+      } else {
+        this.player.anims.play("walk", true);
+      }
+
       this.player.setFlipX(false);
     } else if (goRight) {
       this.player.setVelocityX(runSpeed);
-      if (!this.hamsterMode) this.player.anims.play("walk", true);
+
+      if (this.hamsterMode) {
+        if (isGrounded) {
+          this.player.anims.play("hamster-run", true);
+        } else {
+          this.player.anims.stop();
+          if (this.player.texture.key !== "hamster") {
+            this.player.setTexture("hamster");
+          }
+        }
+      } else {
+        this.player.anims.play("walk", true);
+      }
+
       this.player.setFlipX(true);
     } else {
       this.player.setVelocityX(0);
-      if (!this.hamsterMode) this.player.anims.play("idle", true);
-    }
 
+      if (this.hamsterMode) {
+        this.player.anims.stop();
+
+        if (this.player.texture.key !== "hamster") {
+          this.player.setTexture("hamster");
+        }
+      } else {
+        this.player.anims.play("idle", true);
+      }
+    }
     // Jump: two tiny grace periods make it feel responsive
     //   • jump buffer: a press just BEFORE landing still counts (130 ms)
     //   • coyote time: a press just AFTER running off a ledge still counts (100 ms)
