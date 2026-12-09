@@ -1703,16 +1703,28 @@ export default class GameScene extends Phaser.Scene {
     // Press H to switch between the original animated hero and the static hamster test image.
     if (Phaser.Input.Keyboard.JustDown(this.hamsterToggleKey)) {
       this.hamsterMode = !this.hamsterMode;
+      this.player.anims.stop();
+
       if (this.hamsterMode) {
         this.player.setTexture("hamster");
-        this.player.setDisplaySize(56, 56);
-        this.player.body.setSize(42, 42, true);
+        this.player.setDisplaySize(48, 48);
+        const scaleX = Math.abs(this.player.scaleX);
+        const scaleY = Math.abs(this.player.scaleY);
+        const bodyWidth = 32 / scaleX;
+        const bodyHeight = 44 / scaleY;
+        this.player.body.setSize(bodyWidth, bodyHeight, false);
+        this.player.body.setOffset(
+          (this.player.frame.realWidth - bodyWidth) / 2,
+          0,
+        );
       } else {
         this.player.setTexture("player");
         this.player.setDisplaySize(32, 48);
         this.player.body.setSize(32, 48, true);
-        if (!this.hamsterMode) this.player.anims.play("idle", true);
+        this.player.anims.play("idle", true);
       }
+
+      this.player.body.updateFromGameObject();
     }
 
     // Movement — keyboard OR mobile buttons
@@ -1729,11 +1741,11 @@ export default class GameScene extends Phaser.Scene {
       this.player.setFlipX(false);
     } else if (goRight) {
       this.player.setVelocityX(runSpeed);
-      this.player.anims.play("walk", true);
+      if (!this.hamsterMode) this.player.anims.play("walk", true);
       this.player.setFlipX(true);
     } else {
       this.player.setVelocityX(0);
-      this.player.anims.play("idle", true);
+      if (!this.hamsterMode) this.player.anims.play("idle", true);
     }
 
     // Jump: two tiny grace periods make it feel responsive
