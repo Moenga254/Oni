@@ -137,8 +137,8 @@ const ENEMY_PICTURE_SIZE = 72; // big enough for the largest enemy drawing, with
 // its speed (a faster skeleton takes quicker steps, and it stands still when it stops).
 const SKELETON_POSES = 8;
 const SKELETON_STRIDE = 34;
-const HAMSTER_DISPLAY_SIZE = 64;
-const HAMSTER_FOOT_OFFSET = 3;
+const HAMSTER_DISPLAY_SIZE = 52;
+const HAMSTER_FOOT_OFFSET = 4;
 
 export default class GameScene extends Phaser.Scene {
   constructor() {
@@ -1754,6 +1754,7 @@ export default class GameScene extends Phaser.Scene {
           undefined,
           HAMSTER_DISPLAY_SIZE,
           HAMSTER_DISPLAY_SIZE,
+          HAMSTER_FOOT_OFFSET,
         );
       } else {
         this.setPlayerAppearance("player", undefined, 32, 48);
@@ -1826,6 +1827,7 @@ export default class GameScene extends Phaser.Scene {
             undefined,
             HAMSTER_DISPLAY_SIZE,
             HAMSTER_DISPLAY_SIZE,
+            HAMSTER_FOOT_OFFSET,
           );
         }
       } else {
