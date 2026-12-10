@@ -55,7 +55,7 @@ import Particles from "../utils/Particles.js";
 //   Coming DOWN is heavier, so you land sooner and enemies have less time to catch you in mid-air.
 export const RISE_GRAVITY = 800; // total 1100
 export const FALL_GRAVITY = 1570; // total 1870  (1.7x heavier). Raise for a snappier drop, lower for floatier.
-export const MAX_FALL_SPEED = 900; // top falling speed, so a long drop can never skip through a thin platform
+export const MAX_FALL_SPEED = 600; // stays below 16px per 60Hz step, so thin platforms cannot be skipped
 
 // 📱 Returns a copy of the level moved to the right, with extra ground added at the start, so the player
 // begins in the middle of the screen (clear of the touch buttons in the bottom corners).
@@ -137,6 +137,9 @@ const ENEMY_PICTURE_SIZE = 72; // big enough for the largest enemy drawing, with
 // its speed (a faster skeleton takes quicker steps, and it stands still when it stops).
 const SKELETON_POSES = 8;
 const SKELETON_STRIDE = 34;
+const HAMSTER_DISPLAY_SIZE = 52;
+const HAMSTER_FOOT_OFFSET = 4;
+const HAMSTER_AIR_SPEED_MULTIPLIER = 1.08;
 
 export default class GameScene extends Phaser.Scene {
   constructor() {
@@ -147,6 +150,12 @@ export default class GameScene extends Phaser.Scene {
     this.load.spritesheet("player", "/assets/dude.png", {
       frameWidth: 32,
       frameHeight: 48,
+    });
+    // Temporary static hamster image for testing character integration.
+    this.load.image("hamster", "/assets/hamster.png");
+    this.load.spritesheet("hamsterRun", "/assets/hamster-run.png", {
+      frameWidth: 440,
+      frameHeight: 440,
     });
   }
 
@@ -529,6 +538,10 @@ export default class GameScene extends Phaser.Scene {
 
     // 🎮 Controls
     this.cursors = this.input.keyboard.createCursorKeys();
+    this.hamsterToggleKey = this.input.keyboard.addKey(
+      Phaser.Input.Keyboard.KeyCodes.H,
+    );
+    this.hamsterMode = false;
     this.wasInAir = false;
 
     // 🎞️ Animations (shared by the whole game, so only create them the first time a level starts)
@@ -537,6 +550,19 @@ export default class GameScene extends Phaser.Scene {
         key: "walk",
         frames: this.anims.generateFrameNumbers("player", { start: 0, end: 3 }),
         frameRate: 10,
+        repeat: -1,
+      });
+    }
+
+    // Hamster running animation
+    if (!this.anims.exists("hamster-run")) {
+      this.anims.create({
+        key: "hamster-run",
+        frames: this.anims.generateFrameNumbers("hamsterRun", {
+          start: 0,
+          end: 7,
+        }),
+        frameRate: 12,
         repeat: -1,
       });
     }
@@ -1680,6 +1706,50 @@ export default class GameScene extends Phaser.Scene {
     this.progressBar.strokeRect(left, 20, 400, 12);
   }
 
+  setPlayerAppearance(
+    texture,
+    frame,
+    displayWidth,
+    displayHeight,
+    footOffset = 0,
+  ) {
+    const bodyBottom = this.player.body.bottom;
+    this.player.setTexture(texture, frame);
+    this.player.setDisplaySize(displayWidth, displayHeight);
+
+    const scaleX = Math.abs(this.player.scaleX);
+    const scaleY = Math.abs(this.player.scaleY);
+    this.player.body.setSize(32 / scaleX, 48 / scaleY, true);
+    if (footOffset) {
+      this.player.body.setOffset(
+        this.player.body.offset.x,
+        this.player.body.offset.y - footOffset / scaleY,
+      );
+    }
+    this.player.body.updateFromGameObject();
+    this.player.y += bodyBottom - this.player.body.bottom;
+    this.player.body.updateFromGameObject();
+  }
+
+  playHamsterRun() {
+    if (
+      this.player.anims.isPlaying &&
+      this.player.anims.currentAnim?.key === "hamster-run"
+    ) {
+      return;
+    }
+
+    this.player.anims.stop();
+    this.setPlayerAppearance(
+      "hamsterRun",
+      0,
+      HAMSTER_DISPLAY_SIZE,
+      HAMSTER_DISPLAY_SIZE,
+      HAMSTER_FOOT_OFFSET,
+    );
+    this.player.anims.play("hamster-run");
+  }
+
   update() {
     if (this.gameOver) return;
 
@@ -1696,6 +1766,25 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
 
+    // Press H to switch between the original hero and the hamster.
+    if (Phaser.Input.Keyboard.JustDown(this.hamsterToggleKey)) {
+      this.hamsterMode = !this.hamsterMode;
+      this.player.anims.stop();
+
+      if (this.hamsterMode) {
+        this.setPlayerAppearance(
+          "hamster",
+          undefined,
+          HAMSTER_DISPLAY_SIZE,
+          HAMSTER_DISPLAY_SIZE,
+          HAMSTER_FOOT_OFFSET,
+        );
+      } else {
+        this.setPlayerAppearance("player", undefined, 32, 48);
+        this.player.anims.play("idle", true);
+      }
+    }
+
     // Movement — keyboard OR mobile buttons
     const goLeft = this.cursors.left.isDown || this.mobileLeft;
     const goRight = this.cursors.right.isDown || this.mobileRight;
@@ -1703,20 +1792,51 @@ export default class GameScene extends Phaser.Scene {
     // ⏳ Standing in quicksand (Lost Sands): you wade slowly and can only make small jumps
     const inQuicksand = this.time.now < (this.inQuicksandUntil || 0);
     const runSpeed = inQuicksand ? 90 : 220;
+    const moveSpeed =
+      this.hamsterMode &&
+      !this.player.body.touching.down &&
+      !inQuicksand
+        ? runSpeed * HAMSTER_AIR_SPEED_MULTIPLIER
+        : runSpeed;
 
     if (goLeft) {
-      this.player.setVelocityX(-runSpeed);
-      this.player.anims.play("walk", true);
-      this.player.setFlipX(false);
+      this.player.setVelocityX(-moveSpeed);
+
+      if (this.hamsterMode) {
+        this.playHamsterRun();
+      } else {
+        this.player.anims.play("walk", true);
+      }
+
+      this.player.setFlipX(this.hamsterMode);
     } else if (goRight) {
-      this.player.setVelocityX(runSpeed);
-      this.player.anims.play("walk", true);
-      this.player.setFlipX(true);
+      this.player.setVelocityX(moveSpeed);
+
+      if (this.hamsterMode) {
+        this.playHamsterRun();
+      } else {
+        this.player.anims.play("walk", true);
+      }
+
+      this.player.setFlipX(!this.hamsterMode);
     } else {
       this.player.setVelocityX(0);
-      this.player.anims.play("idle", true);
-    }
 
+      if (this.hamsterMode) {
+        if (this.player.texture.key !== "hamster") {
+          this.player.anims.stop();
+          this.setPlayerAppearance(
+            "hamster",
+            undefined,
+            HAMSTER_DISPLAY_SIZE,
+            HAMSTER_DISPLAY_SIZE,
+            HAMSTER_FOOT_OFFSET,
+          );
+        }
+      } else {
+        this.player.anims.play("idle", true);
+      }
+    }
     // Jump: two tiny grace periods make it feel responsive
     //   • jump buffer: a press just BEFORE landing still counts (130 ms)
     //   • coyote time: a press just AFTER running off a ledge still counts (100 ms)
@@ -1966,8 +2086,9 @@ export default class GameScene extends Phaser.Scene {
   walkOffScreen() {
     const body = this.player.body;
     this.player.setVelocityX(220);
-    this.player.anims.play("walk", true);
-    this.player.setFlipX(true);
+    if (this.hamsterMode) this.playHamsterRun();
+    else this.player.anims.play("walk", true);
+    this.player.setFlipX(!this.hamsterMode);
     body.setGravityY(
       body.velocity.y > 0 && !body.touching.down ? FALL_GRAVITY : RISE_GRAVITY,
     );
