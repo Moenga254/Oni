@@ -55,7 +55,7 @@ import Particles from "../utils/Particles.js";
 //   Coming DOWN is heavier, so you land sooner and enemies have less time to catch you in mid-air.
 export const RISE_GRAVITY = 800; // total 1100
 export const FALL_GRAVITY = 1570; // total 1870  (1.7x heavier). Raise for a snappier drop, lower for floatier.
-export const MAX_FALL_SPEED = 900; // top falling speed, so a long drop can never skip through a thin platform
+export const MAX_FALL_SPEED = 600; // stays below 16px per 60Hz step, so thin platforms cannot be skipped
 
 // 📱 Returns a copy of the level moved to the right, with extra ground added at the start, so the player
 // begins in the middle of the screen (clear of the touch buttons in the bottom corners).
@@ -139,6 +139,7 @@ const SKELETON_POSES = 8;
 const SKELETON_STRIDE = 34;
 const HAMSTER_DISPLAY_SIZE = 52;
 const HAMSTER_FOOT_OFFSET = 4;
+const HAMSTER_AIR_SPEED_MULTIPLIER = 1.08;
 
 export default class GameScene extends Phaser.Scene {
   constructor() {
@@ -1791,9 +1792,15 @@ export default class GameScene extends Phaser.Scene {
     // ⏳ Standing in quicksand (Lost Sands): you wade slowly and can only make small jumps
     const inQuicksand = this.time.now < (this.inQuicksandUntil || 0);
     const runSpeed = inQuicksand ? 90 : 220;
+    const moveSpeed =
+      this.hamsterMode &&
+      !this.player.body.touching.down &&
+      !inQuicksand
+        ? runSpeed * HAMSTER_AIR_SPEED_MULTIPLIER
+        : runSpeed;
 
     if (goLeft) {
-      this.player.setVelocityX(-runSpeed);
+      this.player.setVelocityX(-moveSpeed);
 
       if (this.hamsterMode) {
         this.playHamsterRun();
@@ -1803,7 +1810,7 @@ export default class GameScene extends Phaser.Scene {
 
       this.player.setFlipX(this.hamsterMode);
     } else if (goRight) {
-      this.player.setVelocityX(runSpeed);
+      this.player.setVelocityX(moveSpeed);
 
       if (this.hamsterMode) {
         this.playHamsterRun();
