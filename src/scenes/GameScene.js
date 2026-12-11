@@ -140,6 +140,9 @@ const SKELETON_STRIDE = 34;
 const HAMSTER_DISPLAY_SIZE = 52;
 const HAMSTER_FOOT_OFFSET = 4;
 const HAMSTER_AIR_SPEED_MULTIPLIER = 1.08;
+const HAMSTER_IDLE_FRAME_WIDTH = 384;
+const HAMSTER_IDLE_FRAME_HEIGHT = 252;
+const HAMSTER_IDLE_DISPLAY_WIDTH = 65;
 
 export default class GameScene extends Phaser.Scene {
   constructor() {
@@ -151,11 +154,15 @@ export default class GameScene extends Phaser.Scene {
       frameWidth: 32,
       frameHeight: 48,
     });
-    // Temporary static hamster image for testing character integration.
-    this.load.image("hamster", "/assets/hamster.png");
     this.load.spritesheet("hamsterRun", "/assets/hamster-run.png", {
       frameWidth: 440,
       frameHeight: 440,
+    });
+
+    // The idle sheet is 4 columns by 2 rows, unlike the square run sheet.
+    this.load.spritesheet("hamsterIdle", "/assets/hamster-idle.png", {
+      frameWidth: HAMSTER_IDLE_FRAME_WIDTH,
+      frameHeight: HAMSTER_IDLE_FRAME_HEIGHT,
     });
   }
 
@@ -563,6 +570,18 @@ export default class GameScene extends Phaser.Scene {
           end: 7,
         }),
         frameRate: 12,
+        repeat: -1,
+      });
+    }
+    // Hamster idle animation
+    if (!this.anims.exists("hamster-idle")) {
+      this.anims.create({
+        key: "hamster-idle",
+        frames: [0, 1, 3, 6].map((frame) => ({
+          key: "hamsterIdle",
+          frame,
+        })),
+        frameRate: 3,
         repeat: -1,
       });
     }
@@ -1750,6 +1769,25 @@ export default class GameScene extends Phaser.Scene {
     this.player.anims.play("hamster-run");
   }
 
+  playHamsterIdle() {
+    if (
+      this.player.anims.isPlaying &&
+      this.player.anims.currentAnim?.key === "hamster-idle"
+    ) {
+      return;
+    }
+    this.player.anims.stop();
+    this.setPlayerAppearance(
+      "hamsterIdle",
+      0,
+      HAMSTER_IDLE_DISPLAY_WIDTH,
+      HAMSTER_DISPLAY_SIZE,
+      HAMSTER_FOOT_OFFSET,
+    );
+
+    this.player.anims.play("hamster-idle");
+  }
+
   update() {
     if (this.gameOver) return;
 
@@ -1772,13 +1810,7 @@ export default class GameScene extends Phaser.Scene {
       this.player.anims.stop();
 
       if (this.hamsterMode) {
-        this.setPlayerAppearance(
-          "hamster",
-          undefined,
-          HAMSTER_DISPLAY_SIZE,
-          HAMSTER_DISPLAY_SIZE,
-          HAMSTER_FOOT_OFFSET,
-        );
+        this.playHamsterIdle();
       } else {
         this.setPlayerAppearance("player", undefined, 32, 48);
         this.player.anims.play("idle", true);
@@ -1823,20 +1855,14 @@ export default class GameScene extends Phaser.Scene {
       this.player.setVelocityX(0);
 
       if (this.hamsterMode) {
-        if (this.player.texture.key !== "hamster") {
-          this.player.anims.stop();
-          this.setPlayerAppearance(
-            "hamster",
-            undefined,
-            HAMSTER_DISPLAY_SIZE,
-            HAMSTER_DISPLAY_SIZE,
-            HAMSTER_FOOT_OFFSET,
-          );
+        if (this.player.body.touching.down) {
+          this.playHamsterIdle();
         }
       } else {
         this.player.anims.play("idle", true);
       }
     }
+
     // Jump: two tiny grace periods make it feel responsive
     //   • jump buffer: a press just BEFORE landing still counts (130 ms)
     //   • coyote time: a press just AFTER running off a ledge still counts (100 ms)
