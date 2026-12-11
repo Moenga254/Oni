@@ -142,7 +142,7 @@ const HAMSTER_FOOT_OFFSET = 4;
 const HAMSTER_AIR_SPEED_MULTIPLIER = 1.08;
 const HAMSTER_IDLE_FRAME_WIDTH = 384;
 const HAMSTER_IDLE_FRAME_HEIGHT = 252;
-const HAMSTER_IDLE_DISPLAY_WIDTH = 65;
+const HAMSTER_IDLE_DISPLAY_HEIGHT = 42;
 
 export default class GameScene extends Phaser.Scene {
   constructor() {
@@ -585,6 +585,10 @@ export default class GameScene extends Phaser.Scene {
         repeat: -1,
       });
     }
+    this.hamsterIdleVisual = this.add
+      .sprite(this.player.x, this.player.y, "hamsterIdle", 0)
+      .setDisplaySize(HAMSTER_DISPLAY_SIZE, HAMSTER_IDLE_DISPLAY_HEIGHT)
+      .setVisible(false);
 
     if (!this.anims.exists("idle")) {
       this.anims.create({
@@ -1751,6 +1755,12 @@ export default class GameScene extends Phaser.Scene {
   }
 
   playHamsterRun() {
+    if (this.hamsterIdleVisual.visible) {
+      this.hamsterIdleVisual.anims.stop();
+    }
+    this.hamsterIdleVisual.setVisible(false);
+    this.player.setVisible(true);
+
     if (
       this.player.anims.isPlaying &&
       this.player.anims.currentAnim?.key === "hamster-run"
@@ -1759,33 +1769,26 @@ export default class GameScene extends Phaser.Scene {
     }
 
     this.player.anims.stop();
-    this.setPlayerAppearance(
-      "hamsterRun",
-      0,
-      HAMSTER_DISPLAY_SIZE,
-      HAMSTER_DISPLAY_SIZE,
-      HAMSTER_FOOT_OFFSET,
-    );
     this.player.anims.play("hamster-run");
   }
 
   playHamsterIdle() {
+    this.player.anims.stop();
+    this.player.setVisible(false);
+    this.hamsterIdleVisual
+      .setVisible(true)
+      .setPosition(this.player.x, this.player.y)
+      .setFlipX(this.player.flipX)
+      .setAlpha(this.player.alpha);
+
     if (
-      this.player.anims.isPlaying &&
-      this.player.anims.currentAnim?.key === "hamster-idle"
+      this.hamsterIdleVisual.anims.isPlaying &&
+      this.hamsterIdleVisual.anims.currentAnim?.key === "hamster-idle"
     ) {
       return;
     }
-    this.player.anims.stop();
-    this.setPlayerAppearance(
-      "hamsterIdle",
-      0,
-      HAMSTER_IDLE_DISPLAY_WIDTH,
-      HAMSTER_DISPLAY_SIZE,
-      HAMSTER_FOOT_OFFSET,
-    );
 
-    this.player.anims.play("hamster-idle");
+    this.hamsterIdleVisual.anims.play("hamster-idle");
   }
 
   update() {
@@ -1810,8 +1813,18 @@ export default class GameScene extends Phaser.Scene {
       this.player.anims.stop();
 
       if (this.hamsterMode) {
+        this.setPlayerAppearance(
+          "hamsterRun",
+          0,
+          HAMSTER_DISPLAY_SIZE,
+          HAMSTER_DISPLAY_SIZE,
+          HAMSTER_FOOT_OFFSET,
+        );
         this.playHamsterIdle();
       } else {
+        this.hamsterIdleVisual.anims.stop();
+        this.hamsterIdleVisual.setVisible(false);
+        this.player.setVisible(true);
         this.setPlayerAppearance("player", undefined, 32, 48);
         this.player.anims.play("idle", true);
       }
@@ -1891,6 +1904,13 @@ export default class GameScene extends Phaser.Scene {
     this.wasInAir = !onGround;
 
     this.moveWorld();
+
+    if (this.hamsterIdleVisual.visible) {
+      this.hamsterIdleVisual
+        .setPosition(this.player.x, this.player.y)
+        .setFlipX(this.player.flipX)
+        .setAlpha(this.player.alpha);
+    }
 
     this.updateProgressBar();
   }
@@ -2206,6 +2226,8 @@ export default class GameScene extends Phaser.Scene {
     this.gameOver = true;
     SoundManager.play("gameover");
     SoundManager.stopMusic();
+    this.hamsterIdleVisual.anims.stop();
+    this.hamsterIdleVisual.setVisible(false);
     this.player.setVisible(false);
     this.player.setVelocityX(0);
     this.player.setVelocityY(0);
