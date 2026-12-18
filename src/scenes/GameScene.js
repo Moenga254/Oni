@@ -142,6 +142,7 @@ const HAMSTER_FOOT_OFFSET = 4;
 const HAMSTER_AIR_SPEED_MULTIPLIER = 1.08;
 const HAMSTER_IDLE_FRAME_WIDTH = 384;
 const HAMSTER_IDLE_FRAME_HEIGHT = 252;
+const HAMSTER_IDLE_DISPLAY_WIDTH = 64;
 const HAMSTER_IDLE_DISPLAY_HEIGHT = 42;
 
 export default class GameScene extends Phaser.Scene {
@@ -161,6 +162,10 @@ export default class GameScene extends Phaser.Scene {
 
     // The idle sheet is 4 columns by 2 rows, unlike the square run sheet.
     this.load.spritesheet("hamsterIdle", "/assets/hamster-idle.png", {
+      frameWidth: HAMSTER_IDLE_FRAME_WIDTH,
+      frameHeight: HAMSTER_IDLE_FRAME_HEIGHT,
+    });
+    this.load.spritesheet("hamsterJump", "/assets/hamster-jump.png", {
       frameWidth: HAMSTER_IDLE_FRAME_WIDTH,
       frameHeight: HAMSTER_IDLE_FRAME_HEIGHT,
     });
@@ -545,6 +550,11 @@ export default class GameScene extends Phaser.Scene {
 
     // 🎮 Controls
     this.cursors = this.input.keyboard.createCursorKeys();
+    this.jumpKeys = [
+      this.cursors.up,
+      this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE),
+      this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W),
+    ];
     this.hamsterToggleKey = this.input.keyboard.addKey(
       Phaser.Input.Keyboard.KeyCodes.H,
     );
@@ -573,21 +583,49 @@ export default class GameScene extends Phaser.Scene {
         repeat: -1,
       });
     }
-    // Hamster idle animation
+    // Keep the idle pose still; the old multi-pose loop made the hamster wobble sideways.
     if (!this.anims.exists("hamster-idle")) {
       this.anims.create({
         key: "hamster-idle",
-        frames: [0, 1, 3, 6].map((frame) => ({
-          key: "hamsterIdle",
-          frame,
-        })),
-        frameRate: 3,
+        frames: [{ key: "hamsterIdle", frame: 0 }],
         repeat: -1,
+      });
+    }
+    if (!this.anims.exists("hamster-jump-rise")) {
+      this.anims.create({
+        key: "hamster-jump-rise",
+        frames: this.anims.generateFrameNumbers("hamsterJump", {
+          start: 0,
+          end: 3,
+        }),
+        frameRate: 10,
+      });
+    }
+    if (!this.anims.exists("hamster-jump-fall")) {
+      this.anims.create({
+        key: "hamster-jump-fall",
+        frames: this.anims.generateFrameNumbers("hamsterJump", {
+          start: 4,
+          end: 5,
+        }),
+        frameRate: 8,
       });
     }
     this.hamsterIdleVisual = this.add
       .sprite(this.player.x, this.player.y, "hamsterIdle", 0)
-      .setDisplaySize(HAMSTER_DISPLAY_SIZE, HAMSTER_IDLE_DISPLAY_HEIGHT)
+      .setDisplaySize(HAMSTER_IDLE_DISPLAY_WIDTH, HAMSTER_IDLE_DISPLAY_HEIGHT)
+      .setVisible(false);
+    this.tweens.add({
+      targets: this.hamsterIdleVisual,
+      scaleY: this.hamsterIdleVisual.scaleY * 1.015,
+      duration: 1200,
+      yoyo: true,
+      repeat: -1,
+      ease: "Sine.InOut",
+    });
+    this.hamsterJumpVisual = this.add
+      .sprite(this.player.x, this.player.y, "hamsterJump", 0)
+      .setDisplaySize(HAMSTER_IDLE_DISPLAY_WIDTH, HAMSTER_IDLE_DISPLAY_HEIGHT)
       .setVisible(false);
 
     if (!this.anims.exists("idle")) {
@@ -1759,6 +1797,8 @@ export default class GameScene extends Phaser.Scene {
       this.hamsterIdleVisual.anims.stop();
     }
     this.hamsterIdleVisual.setVisible(false);
+    this.hamsterJumpVisual.anims.stop();
+    this.hamsterJumpVisual.setVisible(false);
     this.player.setVisible(true);
 
     if (
@@ -1774,6 +1814,8 @@ export default class GameScene extends Phaser.Scene {
 
   playHamsterIdle() {
     this.player.anims.stop();
+    this.hamsterJumpVisual.anims.stop();
+    this.hamsterJumpVisual.setVisible(false);
     this.player.setVisible(false);
     this.hamsterIdleVisual
       .setVisible(true)
@@ -1789,6 +1831,24 @@ export default class GameScene extends Phaser.Scene {
     }
 
     this.hamsterIdleVisual.anims.play("hamster-idle");
+  }
+
+  playHamsterJump(falling) {
+    this.hamsterIdleVisual.anims.stop();
+    this.hamsterIdleVisual.setVisible(false);
+    this.player.anims.stop();
+    this.player.setVisible(false);
+
+    const animation = falling ? "hamster-jump-fall" : "hamster-jump-rise";
+    this.hamsterJumpVisual
+      .setVisible(true)
+      .setPosition(this.player.x, this.player.y)
+      .setFlipX(this.player.flipX)
+      .setAlpha(this.player.alpha);
+
+    if (this.hamsterJumpVisual.anims.currentAnim?.key !== animation) {
+      this.hamsterJumpVisual.anims.play(animation);
+    }
   }
 
   update() {
@@ -1824,6 +1884,8 @@ export default class GameScene extends Phaser.Scene {
       } else {
         this.hamsterIdleVisual.anims.stop();
         this.hamsterIdleVisual.setVisible(false);
+        this.hamsterJumpVisual.anims.stop();
+        this.hamsterJumpVisual.setVisible(false);
         this.player.setVisible(true);
         this.setPlayerAppearance("player", undefined, 32, 48);
         this.player.anims.play("idle", true);
@@ -1847,9 +1909,7 @@ export default class GameScene extends Phaser.Scene {
     if (goLeft) {
       this.player.setVelocityX(-moveSpeed);
 
-      if (this.hamsterMode) {
-        this.playHamsterRun();
-      } else {
+      if (!this.hamsterMode) {
         this.player.anims.play("walk", true);
       }
 
@@ -1857,9 +1917,7 @@ export default class GameScene extends Phaser.Scene {
     } else if (goRight) {
       this.player.setVelocityX(moveSpeed);
 
-      if (this.hamsterMode) {
-        this.playHamsterRun();
-      } else {
+      if (!this.hamsterMode) {
         this.player.anims.play("walk", true);
       }
 
@@ -1867,11 +1925,7 @@ export default class GameScene extends Phaser.Scene {
     } else {
       this.player.setVelocityX(0);
 
-      if (this.hamsterMode) {
-        if (this.player.body.touching.down) {
-          this.playHamsterIdle();
-        }
-      } else {
+      if (!this.hamsterMode) {
         this.player.anims.play("idle", true);
       }
     }
@@ -1881,7 +1935,7 @@ export default class GameScene extends Phaser.Scene {
     //   • coyote time: a press just AFTER running off a ledge still counts (100 ms)
     // Touch taps record _jumpPressedAt themselves in createMobileControls().
     const now = performance.now();
-    if (Phaser.Input.Keyboard.JustDown(this.cursors.up))
+    if (this.jumpKeys.some((key) => Phaser.Input.Keyboard.JustDown(key)))
       this._jumpPressedAt = now;
     if (this.player.body.touching.down) this._lastGroundedAt = now;
 
@@ -1898,6 +1952,15 @@ export default class GameScene extends Phaser.Scene {
     this.player.body.setGravityY(falling ? FALL_GRAVITY : RISE_GRAVITY);
 
     const onGround = this.player.body.touching.down;
+    if (this.hamsterMode) {
+      if (!onGround || this.player.body.velocity.y < 0) {
+        this.playHamsterJump(this.player.body.velocity.y > 0);
+      } else if (goLeft || goRight) {
+        this.playHamsterRun();
+      } else {
+        this.playHamsterIdle();
+      }
+    }
     if (this.wasInAir && onGround) {
       Particles.landDust(this, this.player.x, this.player.y + 20);
     }
@@ -1905,8 +1968,11 @@ export default class GameScene extends Phaser.Scene {
 
     this.moveWorld();
 
-    if (this.hamsterIdleVisual.visible) {
-      this.hamsterIdleVisual
+    const hamsterVisual = this.hamsterJumpVisual.visible
+      ? this.hamsterJumpVisual
+      : this.hamsterIdleVisual;
+    if (hamsterVisual.visible) {
+      hamsterVisual
         .setPosition(this.player.x, this.player.y)
         .setFlipX(this.player.flipX)
         .setAlpha(this.player.alpha);
@@ -2228,6 +2294,8 @@ export default class GameScene extends Phaser.Scene {
     SoundManager.stopMusic();
     this.hamsterIdleVisual.anims.stop();
     this.hamsterIdleVisual.setVisible(false);
+    this.hamsterJumpVisual.anims.stop();
+    this.hamsterJumpVisual.setVisible(false);
     this.player.setVisible(false);
     this.player.setVelocityX(0);
     this.player.setVelocityY(0);
