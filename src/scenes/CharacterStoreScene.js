@@ -1,5 +1,12 @@
 import { makeButton } from "../utils/Button.js";
 
+// 🛍️ Character store. Laid out for an 800x450 screen and centred on wider or taller ones;
+// the background always fills the whole screen (same approach as MenuScene).
+//
+// makeButton signature: makeButton(scene, x, y, w, h, label, COLOR, ONCLICK, fontSize)
+// (colour comes BEFORE the click handler.)
+const TITLE_FONT = "Georgia, 'Times New Roman', serif";
+
 export default class CharacterStoreScene extends Phaser.Scene {
   constructor() {
     super("CharacterStoreScene");
@@ -16,31 +23,41 @@ export default class CharacterStoreScene extends Phaser.Scene {
     });
   }
 
-  create() {
-    const width = this.cameras.main.width;
-    const height = this.cameras.main.height;
+  create(data = {}) {
+    const camW = this.cameras.main.width;
+    const camH = this.cameras.main.height;
+    const cx = camW / 2;
+    const top = Math.max(0, (camH - 450) / 2);
 
-    const centerX = width / 2;
-    const centerY = height / 2;
+    this.cx = cx;
+    this.feetY = top + 250; // where the character's feet rest on the pedestal
+    this.isAnimating = false;
+    this.aboutPanel = null;
 
-    // Background
-    this.cameras.main.setBackgroundColor("#10091f");
+    if (!data.resized) this.cameras.main.fadeIn(300, 0, 0, 0);
 
-    // Store title
-    this.add
-      .text(centerX, 45, "CHARACTER STORE", {
-        fontSize: "30px",
-        fontStyle: "bold",
-        color: "#ffd23f",
-      })
-      .setOrigin(0.5);
+    // Redraw to fit when the window is resized or the phone is rotated
+    let redrawing = false;
+    const onResize = () => {
+      if (redrawing) return;
+      redrawing = true;
+      this.time.delayedCall(120, () => this.scene.restart({ resized: true }));
+    };
+    this.scale.on("resize", onResize);
+    this.events.once("shutdown", () => this.scale.off("resize", onResize));
 
+    this.drawBackground(camW, camH);
+
+    // ---------------------------------------------------------------
+    // Data
+    // ---------------------------------------------------------------
     this.characters = [
       {
         id: "oni",
         name: "Oni",
         texture: "storeOni",
         frame: 0,
+        scale: 2.5,
         description:
           "The original hero. Balanced movement and reliable abilities.",
       },
@@ -49,172 +66,257 @@ export default class CharacterStoreScene extends Phaser.Scene {
         name: "Cloud Hamster",
         texture: "storeHamster",
         frame: 0,
+        scale: 0.3, // frame is 384x252, so this is about 115px wide
         description:
           "A fluffy little adventurer with a special jumping and movement style.",
       },
     ];
 
-    const savedCharacter = localStorage.getItem("selectedCharacter");
+    this.savedId = localStorage.getItem("selectedCharacter");
     this.currentIndex = Math.max(
       0,
-      this.characters.findIndex((character) => character.id === savedCharacter),
+      this.characters.findIndex((c) => c.id === this.savedId),
     );
 
-    // Character display
-    this.characterImage = this.add.image(
-      centerX,
-      centerY - 35,
-      "storeOni",
-      0,
-    );
+    // ---------------------------------------------------------------
+    // Title
+    // ---------------------------------------------------------------
+    this.add
+      .text(cx, top + 42, "Character Store", {
+        fontFamily: TITLE_FONT,
+        fontSize: "38px",
+        fontStyle: "bold",
+        color: "#ffd23f",
+        stroke: "#3a0d12",
+        strokeThickness: 6,
+      })
+      .setOrigin(0.5);
 
-    this.characterImage.setScale(2.5);
-    this.characterImage.setScale(
-      this.characters[this.currentIndex].id === "hamster" ? 0.17 : 2.5,
-    );
+    // ---------------------------------------------------------------
+    // Stage: framed panel + pedestal + character
+    // ---------------------------------------------------------------
+    const stage = this.add.graphics();
+    stage.fillStyle(0x170e2d, 0.9);
+    stage.fillRoundedRect(cx - 125, top + 85, 250, 205, 20);
+    stage.lineStyle(2, 0xffd23f, 0.5);
+    stage.strokeRoundedRect(cx - 125, top + 85, 250, 205, 20);
 
-    // Character name
+    this.add.ellipse(cx, this.feetY + 8, 140, 22, 0x000000, 0.45);
+    this.add.ellipse(cx, this.feetY + 4, 126, 18, 0x4a3485, 1);
+
+    this.characterImage = this.add
+      .image(cx, this.feetY, "storeOni", 0)
+      .setOrigin(0.5, 1);
+
+    // Gentle idle bob
+    this.tweens.add({
+      targets: this.characterImage,
+      y: this.feetY - 5,
+      duration: 900,
+      yoyo: true,
+      repeat: -1,
+      ease: "Sine.easeInOut",
+    });
+
+    this.selectedBadge = this.add
+      .text(cx, top + 108, "✓ Selected", {
+        fontSize: "15px",
+        fontStyle: "bold",
+        color: "#00ff88",
+        backgroundColor: "#0d3b2a",
+        padding: { x: 10, y: 4 },
+      })
+      .setOrigin(0.5)
+      .setVisible(false);
+
+    // Name + page dots
     this.characterName = this.add
-      .text(centerX, centerY + 65, "Oni", {
+      .text(cx, top + 318, "", {
+        fontFamily: TITLE_FONT,
         fontSize: "26px",
         fontStyle: "bold",
         color: "#ffffff",
+        stroke: "#000000",
+        strokeThickness: 4,
       })
       .setOrigin(0.5);
 
-    makeButton(
-      this,
-      centerX - 150,
-      centerY - 35,
-      50,
-      50,
-      "◀",
-      () => this.changeCharacter(-1),
-      0x3a2e60,
-      24,
-    );
+    this.dotsY = top + 345;
+    this.dots = this.add.graphics();
 
-    makeButton(
-      this,
-      centerX + 150,
-      centerY - 35,
-      50,
-      50,
-      "▶",
-      () => this.changeCharacter(1),
-      0x3a2e60,
-      24,
-    );
+    // ---------------------------------------------------------------
+    // Left / right navigation (colour first, THEN click handler)
+    // ---------------------------------------------------------------
+    makeButton(this, cx - 185, top + 188, 54, 54, "◀", 0x3a2e60, () =>
+      this.changeCharacter(-1), 24);
+    makeButton(this, cx + 185, top + 188, 54, 54, "▶", 0x3a2e60, () =>
+      this.changeCharacter(1), 24);
 
-    // Select button
-    makeButton(
-      this,
-      centerX,
-      centerY + 125,
-      150,
-      48,
-      "SELECT",
-      () => this.selectCharacter(),
-      0x287a78,
-      18,
-    );
+    // ---------------------------------------------------------------
+    // Select + About
+    // ---------------------------------------------------------------
+    makeButton(this, cx - 90, top + 388, 150, 48, "SELECT", 0x287a78, () =>
+      this.selectCharacter(), 18);
+    makeButton(this, cx + 90, top + 388, 150, 48, "ABOUT", 0x4a3485, () =>
+      this.showAbout(), 18);
 
-    // About button
-    makeButton(
-      this,
-      centerX,
-      centerY + 180,
-      150,
-      48,
-      "ABOUT",
-      () => this.showAbout(),
-      0x4a3485,
-      18,
-    );
+    // ---------------------------------------------------------------
+    // Exit (back to the menu)
+    // ---------------------------------------------------------------
+    makeButton(this, camW - 70, top + 32, 110, 42, "EXIT", 0xc23a2b, () =>
+      this.exitToMenu(), 16);
 
-    // Exit button
-    makeButton(
-      this,
-      width - 70,
-      32,
-      110,
-      42,
-      "EXIT",
-      () => this.scene.start("MenuScene"),
-      0xc23a2b,
-      16,
-    );
-
+    // Status line
     this.selectionStatus = this.add
-      .text(width / 2, height - 35, "", {
-        fontSize: "18px",
-        color: "#00ff88",
-      })
+      .text(cx, top + 432, "", { fontSize: "16px", color: "#00ff88" })
       .setOrigin(0.5);
 
-    if (savedCharacter) {
-      const saved = this.characters[this.currentIndex];
-      this.selectionStatus.setText(`${saved.name} selected`);
+    if (this.savedId) {
+      const saved = this.characters.find((c) => c.id === this.savedId);
+      if (saved) this.selectionStatus.setText(`${saved.name} selected`);
     }
+
+    // ---------------------------------------------------------------
+    // Keyboard: ← → browse, Enter/Space select, Esc exit
+    // ---------------------------------------------------------------
+    this.input.keyboard.on("keydown-LEFT", () => this.changeCharacter(-1));
+    this.input.keyboard.on("keydown-RIGHT", () => this.changeCharacter(1));
+    this.input.keyboard.on("keydown-ENTER", () => this.selectCharacter());
+    this.input.keyboard.on("keydown-SPACE", () => this.selectCharacter());
+    this.input.keyboard.on("keydown-ESC", () => this.exitToMenu());
 
     this.updateCharacter();
   }
 
+  // Dusk gradient + a few stars, matching the title screen's colours
+  drawBackground(camW, camH) {
+    const sky = this.add.graphics();
+    sky.fillGradientStyle(0x150a2e, 0x150a2e, 0x4a1d4f, 0x4a1d4f, 1);
+    sky.fillRect(0, 0, camW, camH);
+
+    const stars = this.add.graphics();
+    stars.fillStyle(0xffffff, 0.7);
+    for (let i = 0; i < 40; i++) {
+      // Fixed positions so the sky looks the same every visit
+      const x = (i * 97) % camW;
+      const y = (i * 53) % (camH * 0.7);
+      stars.fillCircle(x, y, i % 5 === 0 ? 1.6 : 1);
+    }
+  }
+
+  exitToMenu() {
+    this.scene.start("MenuScene");
+  }
+
+  // -----------------------------------------------------------------
+  // Navigation: wraps around and slides the character in/out
+  // -----------------------------------------------------------------
   changeCharacter(direction) {
-    this.currentIndex += direction;
+    if (this.isAnimating) return;
+    this.isAnimating = true;
+    this.closeAbout();
 
-    if (this.currentIndex < 0) {
-      this.currentIndex = this.characters.length - 1;
-    }
+    this.tweens.add({
+      targets: this.characterImage,
+      x: this.cx - direction * 70,
+      alpha: 0,
+      duration: 110,
+      ease: "Quad.easeIn",
+      onComplete: () => {
+        this.currentIndex =
+          (this.currentIndex + direction + this.characters.length) %
+          this.characters.length;
+        this.updateCharacter();
+        this.characterImage.x = this.cx + direction * 70;
 
-    if (this.currentIndex >= this.characters.length) {
-      this.currentIndex = 0;
-    }
-
-    this.updateCharacter();
+        this.tweens.add({
+          targets: this.characterImage,
+          x: this.cx,
+          alpha: 1,
+          duration: 150,
+          ease: "Quad.easeOut",
+          onComplete: () => {
+            this.isAnimating = false;
+          },
+        });
+      },
+    });
   }
 
   updateCharacter() {
     const character = this.characters[this.currentIndex];
 
     this.characterImage.setTexture(character.texture, character.frame);
-    this.characterImage.setScale(character.id === "hamster" ? 0.17 : 2.5);
-    this.characterImage.setOrigin(0.5);
-
+    this.characterImage.setScale(character.scale);
     this.characterName.setText(character.name);
+    this.selectedBadge.setVisible(character.id === this.savedId);
+    this.drawDots();
   }
 
+  drawDots() {
+    const spacing = 18;
+    const startX = this.cx - ((this.characters.length - 1) * spacing) / 2;
+
+    this.dots.clear();
+    this.characters.forEach((_, i) => {
+      const active = i === this.currentIndex;
+      this.dots.fillStyle(active ? 0xffd23f : 0x6a55a8, 1);
+      this.dots.fillCircle(startX + i * spacing, this.dotsY, active ? 5 : 4);
+    });
+  }
+
+  // -----------------------------------------------------------------
+  // Select (saves the same "selectedCharacter" key GameScene reads)
+  // -----------------------------------------------------------------
   selectCharacter() {
     const character = this.characters[this.currentIndex];
 
     localStorage.setItem("selectedCharacter", character.id);
+    this.savedId = character.id;
+
     this.selectionStatus.setText(`${character.name} selected!`);
+    this.selectedBadge.setVisible(true);
+
+    this.tweens.add({
+      targets: this.characterImage,
+      scale: character.scale * 1.12,
+      duration: 90,
+      yoyo: true,
+      ease: "Quad.easeOut",
+    });
+  }
+
+  // -----------------------------------------------------------------
+  // About panel
+  // -----------------------------------------------------------------
+  closeAbout() {
+    if (this.aboutPanel) {
+      this.aboutPanel.destroy();
+      this.aboutPanel = null;
+    }
   }
 
   showAbout() {
     if (this.aboutPanel) {
-      this.aboutPanel.destroy();
-      this.aboutPanel = null;
+      this.closeAbout();
       return;
     }
 
-    const width = this.cameras.main.width;
-    const height = this.cameras.main.height;
-
+    const camW = this.cameras.main.width;
+    const camH = this.cameras.main.height;
     const character = this.characters[this.currentIndex];
 
-    this.aboutPanel = this.add.container(width / 2, height / 2);
+    this.aboutPanel = this.add.container(camW / 2, camH / 2).setDepth(10);
 
     const background = this.add.graphics();
-
     background.fillStyle(0x170e2d, 0.98);
     background.fillRoundedRect(-210, -95, 420, 190, 18);
-
     background.lineStyle(2, 0xffd23f, 0.8);
     background.strokeRoundedRect(-210, -95, 420, 190, 18);
 
     const title = this.add
       .text(0, -55, character.name, {
+        fontFamily: TITLE_FONT,
         fontSize: "25px",
         fontStyle: "bold",
         color: "#ffd23f",
@@ -226,9 +328,7 @@ export default class CharacterStoreScene extends Phaser.Scene {
         fontSize: "17px",
         color: "#ffffff",
         align: "center",
-        wordWrap: {
-          width: 340,
-        },
+        wordWrap: { width: 340 },
       })
       .setOrigin(0.5);
 
@@ -240,17 +340,8 @@ export default class CharacterStoreScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setInteractive({ useHandCursor: true });
+    close.on("pointerdown", () => this.closeAbout());
 
-    close.on("pointerdown", () => {
-      this.aboutPanel.destroy();
-      this.aboutPanel = null;
-    });
-
-    this.aboutPanel.add([
-      background,
-      title,
-      description,
-      close,
-    ]);
+    this.aboutPanel.add([background, title, description, close]);
   }
 }

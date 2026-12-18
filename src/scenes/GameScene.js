@@ -571,23 +571,26 @@ export default class GameScene extends Phaser.Scene {
       });
     }
 
-    // Hamster running animation
+    // The first row is the grounded run cycle; the second row contains airborne poses.
     if (!this.anims.exists("hamster-run")) {
       this.anims.create({
         key: "hamster-run",
         frames: this.anims.generateFrameNumbers("hamsterRun", {
           start: 0,
-          end: 7,
+          end: 3,
         }),
         frameRate: 12,
         repeat: -1,
       });
     }
-    // Keep the idle pose still; the old multi-pose loop made the hamster wobble sideways.
     if (!this.anims.exists("hamster-idle")) {
       this.anims.create({
         key: "hamster-idle",
-        frames: [{ key: "hamsterIdle", frame: 0 }],
+        frames: [0, 1, 3, 6].map((frame) => ({
+          key: "hamsterIdle",
+          frame,
+        })),
+        frameRate: 3,
         repeat: -1,
       });
     }
