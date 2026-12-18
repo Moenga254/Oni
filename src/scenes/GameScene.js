@@ -636,6 +636,23 @@ export default class GameScene extends Phaser.Scene {
       });
     }
 
+    const selectedCharacter = localStorage.getItem("selectedCharacter");
+    this.hamsterMode = selectedCharacter === "hamster";
+    if (this.hamsterMode) {
+      this.setPlayerAppearance(
+        "hamsterRun",
+        0,
+        HAMSTER_DISPLAY_SIZE,
+        HAMSTER_DISPLAY_SIZE,
+        HAMSTER_FOOT_OFFSET,
+      );
+      this.playHamsterIdle();
+    } else {
+      this.player.setVisible(true);
+      this.setPlayerAppearance("player", 4, 32, 48);
+      this.player.anims.play("idle", true);
+    }
+
     // 👾 Enemies
     this.enemies = [];
 
@@ -1881,6 +1898,7 @@ export default class GameScene extends Phaser.Scene {
           HAMSTER_FOOT_OFFSET,
         );
         this.playHamsterIdle();
+        localStorage.setItem("selectedCharacter", "hamster");
       } else {
         this.hamsterIdleVisual.anims.stop();
         this.hamsterIdleVisual.setVisible(false);
@@ -1889,6 +1907,7 @@ export default class GameScene extends Phaser.Scene {
         this.player.setVisible(true);
         this.setPlayerAppearance("player", undefined, 32, 48);
         this.player.anims.play("idle", true);
+        localStorage.setItem("selectedCharacter", "oni");
       }
     }
 

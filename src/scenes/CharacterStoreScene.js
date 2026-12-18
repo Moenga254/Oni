@@ -1,17 +1,19 @@
+import { makeButton } from "../utils/Button.js";
+
 export default class CharacterStoreScene extends Phaser.Scene {
   constructor() {
     super("CharacterStoreScene");
   }
 
   preload() {
-    // Original character
     this.load.spritesheet("storeOni", "/assets/dude.png", {
       frameWidth: 32,
       frameHeight: 48,
     });
-
-    // Cloud Hamster
-    this.load.image("storeHamster", "/assets/hamster.png");
+    this.load.spritesheet("storeHamster", "/assets/hamster-idle.png", {
+      frameWidth: 384,
+      frameHeight: 252,
+    });
   }
 
   create() {
@@ -33,7 +35,6 @@ export default class CharacterStoreScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    // Character information
     this.characters = [
       {
         id: "oni",
@@ -47,12 +48,17 @@ export default class CharacterStoreScene extends Phaser.Scene {
         id: "hamster",
         name: "Cloud Hamster",
         texture: "storeHamster",
+        frame: 0,
         description:
           "A fluffy little adventurer with a special jumping and movement style.",
       },
     ];
 
-    this.currentIndex = 0;
+    const savedCharacter = localStorage.getItem("selectedCharacter");
+    this.currentIndex = Math.max(
+      0,
+      this.characters.findIndex((character) => character.id === savedCharacter),
+    );
 
     // Character display
     this.characterImage = this.add.image(
@@ -63,6 +69,9 @@ export default class CharacterStoreScene extends Phaser.Scene {
     );
 
     this.characterImage.setScale(2.5);
+    this.characterImage.setScale(
+      this.characters[this.currentIndex].id === "hamster" ? 0.17 : 2.5,
+    );
 
     // Character name
     this.characterName = this.add
@@ -73,78 +82,82 @@ export default class CharacterStoreScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    // Navigation buttons
-    this.createButton(
+    makeButton(
+      this,
       centerX - 150,
       centerY - 35,
+      50,
+      50,
       "◀",
       () => this.changeCharacter(-1),
+      0x3a2e60,
+      24,
     );
 
-    this.createButton(
+    makeButton(
+      this,
       centerX + 150,
       centerY - 35,
+      50,
+      50,
       "▶",
       () => this.changeCharacter(1),
+      0x3a2e60,
+      24,
     );
 
     // Select button
-    this.createButton(
+    makeButton(
+      this,
       centerX,
       centerY + 125,
+      150,
+      48,
       "SELECT",
       () => this.selectCharacter(),
       0x287a78,
+      18,
     );
 
     // About button
-    this.createButton(
+    makeButton(
+      this,
       centerX,
       centerY + 180,
+      150,
+      48,
       "ABOUT",
       () => this.showAbout(),
       0x4a3485,
+      18,
     );
 
     // Exit button
-    this.createButton(
-      width - 65,
-      35,
+    makeButton(
+      this,
+      width - 70,
+      32,
+      110,
+      42,
       "EXIT",
       () => this.scene.start("MenuScene"),
       0xc23a2b,
+      16,
     );
 
-    // Saved character
-    this.updateCharacter();
-  }
-
-  createButton(x, y, label, callback, color = 0x3a2e60) {
-    const button = this.add
-      .text(x, y, label, {
-        fontSize: "20px",
-        fontStyle: "bold",
-        color: "#ffffff",
-        backgroundColor: `#${color.toString(16).padStart(6, "0")}`,
-        padding: {
-          x: 18,
-          y: 10,
-        },
+    this.selectionStatus = this.add
+      .text(width / 2, height - 35, "", {
+        fontSize: "18px",
+        color: "#00ff88",
       })
-      .setOrigin(0.5)
-      .setInteractive({ useHandCursor: true });
+      .setOrigin(0.5);
 
-    button.on("pointerdown", callback);
+    if (savedCharacter) {
+      const saved = this.characters[this.currentIndex];
+      this.selectionStatus.setText(`${saved.name} selected`);
+    }
 
-    button.on("pointerover", () => {
-      button.setAlpha(0.7);
-    });
-
-    button.on("pointerout", () => {
-      button.setAlpha(1);
-    });
-
-    return button;
+    this.updateCharacter();
   }
 
   changeCharacter(direction) {
@@ -164,10 +177,9 @@ export default class CharacterStoreScene extends Phaser.Scene {
   updateCharacter() {
     const character = this.characters[this.currentIndex];
 
-    this.characterImage.setTexture(
-      character.texture,
-      character.frame,
-    );
+    this.characterImage.setTexture(character.texture, character.frame);
+    this.characterImage.setScale(character.id === "hamster" ? 0.17 : 2.5);
+    this.characterImage.setOrigin(0.5);
 
     this.characterName.setText(character.name);
   }
@@ -176,18 +188,7 @@ export default class CharacterStoreScene extends Phaser.Scene {
     const character = this.characters[this.currentIndex];
 
     localStorage.setItem("selectedCharacter", character.id);
-
-    this.add
-      .text(
-        this.cameras.main.width / 2,
-        this.cameras.main.height - 35,
-        `${character.name} selected!`,
-        {
-          fontSize: "18px",
-          color: "#00ff88",
-        },
-      )
-      .setOrigin(0.5);
+    this.selectionStatus.setText(`${character.name} selected!`);
   }
 
   showAbout() {
