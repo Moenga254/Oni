@@ -22,6 +22,12 @@ export default class MenuScene extends Phaser.Scene {
     const cx = camW / 2;
     const top = Math.max(0, (camH - 450) / 2);
 
+    // character store button
+    makeButton(this, camW - 75, top + 30, 120, 42, "STORE", 0x4a3485,
+      () => this.scene.start("CharacterStoreScene"),
+      16,
+    );
+
     if (!data.resized) this.cameras.main.fadeIn(450, 0, 0, 0);
     this.drawBackground(camW, camH);
 
