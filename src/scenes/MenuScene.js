@@ -22,10 +22,6 @@ export default class MenuScene extends Phaser.Scene {
     const cx = camW / 2;
     const top = Math.max(0, (camH - 450) / 2);
 
-    // Character store: stays in the top-right corner even after the menu re-centres on resize.
-    makeButton(this, camW - 70, top + 32, 120, 42, "STORE", 0x4a3485,
-      () => this.scene.start("CharacterStoreScene"), 16);
-
     if (!data.resized) this.cameras.main.fadeIn(450, 0, 0, 0);
     this.drawBackground(camW, camH);
 
@@ -216,19 +212,24 @@ export default class MenuScene extends Phaser.Scene {
       ease: "Sine.InOut",
     });
 
-    this.add
-      .text(cx, top + 428,{
-        fontSize: "13px",
-        color: "#a99cc8",
-      })
-      .setOrigin(0.5);
-
     // ⌨️ Keyboard: SPACE or ENTER to start, ← → to change difficulty
     this.input.keyboard.once("keydown-SPACE", startGame);
     this.input.keyboard.once("keydown-ENTER", startGame);
     this.input.keyboard.on("keydown-LEFT", () => this.changeDifficulty(-1));
     this.input.keyboard.on("keydown-RIGHT", () => this.changeDifficulty(1));
 
+    // Keep the store button above the background and the rest of the menu display list.
+    makeButton(
+      this,
+      camW - 70,
+      top + 32,
+      120,
+      42,
+      "STORE",
+      0x4a3485,
+      () => this.scene.start("CharacterStoreScene"),
+      16,
+    );
   }
 
   // 🌄 Dusk sky, stars and a moon, purple mountains, a red gate on the hill, drifting mist and rising embers
