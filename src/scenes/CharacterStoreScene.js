@@ -21,6 +21,7 @@ export default class CharacterStoreScene extends Phaser.Scene {
       frameWidth: 384,
       frameHeight: 252,
     });
+    this.load.image("storeRobo", "/assets/Robo.png");
   }
 
   create(data = {}) {
@@ -69,6 +70,15 @@ export default class CharacterStoreScene extends Phaser.Scene {
         scale: 0.3, // frame is 384x252, so this is about 115px wide
         description:
           "A fluffy little adventurer with a special jumping and movement style.",
+      },
+      {
+        id: "robo",
+        name: "Robo",
+        texture: "storeRobo",
+        frame: 0,
+        scale: 0.12,
+        description:
+          "A cheerful robot with dedicated left- and right-facing run animations.",
       },
     ];
 

@@ -144,6 +144,10 @@ const HAMSTER_IDLE_FRAME_WIDTH = 384;
 const HAMSTER_IDLE_FRAME_HEIGHT = 252;
 const HAMSTER_IDLE_DISPLAY_WIDTH = 64;
 const HAMSTER_IDLE_DISPLAY_HEIGHT = 42;
+const ROBO_IDLE_FRAME_WIDTH = 248;
+const ROBO_IDLE_FRAME_HEIGHT = 640;
+const ROBO_RUN_DISPLAY_WIDTH = 52;
+const ROBO_RUN_DISPLAY_HEIGHT = 64;
 
 export default class GameScene extends Phaser.Scene {
   constructor() {
@@ -168,6 +172,18 @@ export default class GameScene extends Phaser.Scene {
     this.load.spritesheet("hamsterJump", "/assets/hamster-jump.png", {
       frameWidth: HAMSTER_IDLE_FRAME_WIDTH,
       frameHeight: HAMSTER_IDLE_FRAME_HEIGHT,
+    });
+    this.load.spritesheet("roboIdle", "/assets/Robo-idle.png", {
+      frameWidth: ROBO_IDLE_FRAME_WIDTH,
+      frameHeight: ROBO_IDLE_FRAME_HEIGHT,
+    });
+    this.load.spritesheet("roboLeftRun", "/assets/Robo-left-run.png", {
+      frameWidth: 312,
+      frameHeight: 416,
+    });
+    this.load.spritesheet("roboRightRun", "/assets/Robo-right-run.png", {
+      frameWidth: 384,
+      frameHeight: 512,
     });
   }
 
@@ -559,6 +575,7 @@ export default class GameScene extends Phaser.Scene {
       Phaser.Input.Keyboard.KeyCodes.H,
     );
     this.hamsterMode = false;
+    this.roboMode = false;
     this.wasInAir = false;
 
     // 🎞️ Animations (shared by the whole game, so only create them the first time a level starts)
@@ -611,6 +628,28 @@ export default class GameScene extends Phaser.Scene {
         frameRate: 8,
       });
     }
+    if (!this.anims.exists("robo-run-left")) {
+      this.anims.create({
+        key: "robo-run-left",
+        frames: this.anims.generateFrameNumbers("roboLeftRun", {
+          start: 0,
+          end: 7,
+        }),
+        frameRate: 10,
+        repeat: -1,
+      });
+    }
+    if (!this.anims.exists("robo-run-right")) {
+      this.anims.create({
+        key: "robo-run-right",
+        frames: this.anims.generateFrameNumbers("roboRightRun", {
+          start: 0,
+          end: 7,
+        }),
+        frameRate: 10,
+        repeat: -1,
+      });
+    }
     this.hamsterIdleVisual = this.add
       .sprite(this.player.x, this.player.y, "hamsterIdle", 0)
       .setDisplaySize(HAMSTER_IDLE_DISPLAY_WIDTH, HAMSTER_IDLE_DISPLAY_HEIGHT)
@@ -638,6 +677,7 @@ export default class GameScene extends Phaser.Scene {
 
     const selectedCharacter = localStorage.getItem("selectedCharacter");
     this.hamsterMode = selectedCharacter === "hamster";
+    this.roboMode = selectedCharacter === "robo";
     if (this.hamsterMode) {
       this.setPlayerAppearance(
         "hamsterRun",
@@ -647,6 +687,14 @@ export default class GameScene extends Phaser.Scene {
         HAMSTER_FOOT_OFFSET,
       );
       this.playHamsterIdle();
+    } else if (this.roboMode) {
+      this.setPlayerAppearance(
+        "roboIdle",
+        0,
+        ROBO_RUN_DISPLAY_WIDTH,
+        ROBO_RUN_DISPLAY_HEIGHT,
+      );
+      this.player.setVisible(true);
     } else {
       this.player.setVisible(true);
       this.setPlayerAppearance("player", 4, 32, 48);
@@ -1868,6 +1916,51 @@ export default class GameScene extends Phaser.Scene {
     }
   }
 
+  playRoboIdle() {
+    this.hamsterIdleVisual.anims.stop();
+    this.hamsterIdleVisual.setVisible(false);
+    this.hamsterJumpVisual.anims.stop();
+    this.hamsterJumpVisual.setVisible(false);
+    this.player.setVisible(true).setFlipX(false);
+
+    if (this.player.texture.key !== "roboIdle") {
+      this.player.anims.stop();
+      this.setPlayerAppearance(
+        "roboIdle",
+        0,
+        ROBO_RUN_DISPLAY_WIDTH,
+        ROBO_RUN_DISPLAY_HEIGHT,
+      );
+    }
+  }
+
+  playRoboRun(direction) {
+    this.hamsterIdleVisual.anims.stop();
+    this.hamsterIdleVisual.setVisible(false);
+    this.hamsterJumpVisual.anims.stop();
+    this.hamsterJumpVisual.setVisible(false);
+    this.player.setVisible(true).setFlipX(false);
+
+    const isLeft = direction === "left";
+    const animation = isLeft ? "robo-run-left" : "robo-run-right";
+    const texture = isLeft ? "roboLeftRun" : "roboRightRun";
+    if (
+      this.player.anims.isPlaying &&
+      this.player.anims.currentAnim?.key === animation
+    ) {
+      return;
+    }
+
+    this.player.anims.stop();
+    this.setPlayerAppearance(
+      texture,
+      0,
+      ROBO_RUN_DISPLAY_WIDTH,
+      ROBO_RUN_DISPLAY_HEIGHT,
+    );
+    this.player.anims.play(animation);
+  }
+
   update() {
     if (this.gameOver) return;
 
@@ -1890,6 +1983,7 @@ export default class GameScene extends Phaser.Scene {
       this.player.anims.stop();
 
       if (this.hamsterMode) {
+        this.roboMode = false;
         this.setPlayerAppearance(
           "hamsterRun",
           0,
@@ -1900,6 +1994,7 @@ export default class GameScene extends Phaser.Scene {
         this.playHamsterIdle();
         localStorage.setItem("selectedCharacter", "hamster");
       } else {
+        this.roboMode = false;
         this.hamsterIdleVisual.anims.stop();
         this.hamsterIdleVisual.setVisible(false);
         this.hamsterJumpVisual.anims.stop();
@@ -1928,23 +2023,23 @@ export default class GameScene extends Phaser.Scene {
     if (goLeft) {
       this.player.setVelocityX(-moveSpeed);
 
-      if (!this.hamsterMode) {
+      if (!this.hamsterMode && !this.roboMode) {
         this.player.anims.play("walk", true);
       }
 
-      this.player.setFlipX(this.hamsterMode);
+      this.player.setFlipX(this.roboMode ? false : this.hamsterMode);
     } else if (goRight) {
       this.player.setVelocityX(moveSpeed);
 
-      if (!this.hamsterMode) {
+      if (!this.hamsterMode && !this.roboMode) {
         this.player.anims.play("walk", true);
       }
 
-      this.player.setFlipX(!this.hamsterMode);
+      this.player.setFlipX(this.roboMode ? false : !this.hamsterMode);
     } else {
       this.player.setVelocityX(0);
 
-      if (!this.hamsterMode) {
+      if (!this.hamsterMode && !this.roboMode) {
         this.player.anims.play("idle", true);
       }
     }
@@ -1979,6 +2074,10 @@ export default class GameScene extends Phaser.Scene {
       } else {
         this.playHamsterIdle();
       }
+    } else if (this.roboMode) {
+      if (goLeft) this.playRoboRun("left");
+      else if (goRight) this.playRoboRun("right");
+      else this.playRoboIdle();
     }
     if (this.wasInAir && onGround) {
       Particles.landDust(this, this.player.x, this.player.y + 20);
@@ -2218,8 +2317,9 @@ export default class GameScene extends Phaser.Scene {
     const body = this.player.body;
     this.player.setVelocityX(220);
     if (this.hamsterMode) this.playHamsterRun();
+    else if (this.roboMode) this.playRoboRun("right");
     else this.player.anims.play("walk", true);
-    this.player.setFlipX(!this.hamsterMode);
+    this.player.setFlipX(this.roboMode ? false : !this.hamsterMode);
     body.setGravityY(
       body.velocity.y > 0 && !body.touching.down ? FALL_GRAVITY : RISE_GRAVITY,
     );
