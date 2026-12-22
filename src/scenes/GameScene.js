@@ -144,6 +144,28 @@ const HAMSTER_IDLE_FRAME_WIDTH = 384;
 const HAMSTER_IDLE_FRAME_HEIGHT = 252;
 const HAMSTER_IDLE_DISPLAY_WIDTH = 64;
 const HAMSTER_IDLE_DISPLAY_HEIGHT = 42;
+
+// 🐹 Hamster idle animation. The 8 poses in hamster-idle.png do NOT sit neatly inside their 384x252 grid cells:
+// several poses cross the cell edges and the top and bottom rows nearly touch, so cutting the sheet into a plain
+// 4x2 grid clips the hamster and makes every pose sit in a different place (the "wobble"). Instead each pose is
+// registered as its own frame, cut exactly around the artwork, and pinned by the spot between its feet.
+// [x, y, width, height, footX, footY] in sheet pixels; footX/footY is where the paws touch the ground.
+const HAMSTER_IDLE_POSES = [
+  [136, 20, 271, 232, 259.7, 249],
+  [494, 6, 278, 250, 624.9, 253],
+  [835, 5, 289, 251, 945.2, 253],
+  [1176, 6, 251, 250, 1282.7, 253],
+  [110, 257, 289, 240, 253.0, 495],
+  [484, 260, 288, 237, 599.9, 495],
+  [818, 261, 261, 236, 931.3, 495],
+  [1146, 257, 308, 240, 1282.2, 495],
+];
+// Same pixel size as before (64px wide per 384px of art), so the hamster is as big as in the run and jump art.
+const HAMSTER_IDLE_SCALE = HAMSTER_IDLE_DISPLAY_WIDTH / HAMSTER_IDLE_FRAME_WIDTH;
+// The paws rest on the bottom of the hamster's hitbox: 20px below the player's centre.
+const HAMSTER_IDLE_FEET_DY = 20;
+// 8 poses at 6fps = a calm 1.3s loop. (Faster made the winks and sparkles look twitchy.)
+const HAMSTER_IDLE_FRAME_RATE = 6;
 const ROBO_IDLE_FRAME_WIDTH = 384;
 const ROBO_IDLE_FRAME_HEIGHT = 512;
 const ROBO_RUN_DISPLAY_WIDTH = 52;
@@ -655,11 +677,17 @@ export default class GameScene extends Phaser.Scene {
         repeat: -1,
       });
     }
-    // Keep the idle pose still; the old multi-pose loop made the hamster wobble sideways.
+    // Idle loop over the 8 poses. The frames are pinned by the feet (see HAMSTER_IDLE_POSES), which is what
+    // stops the old multi-pose loop from wobbling sideways, so it can animate again.
+    this.setupHamsterIdleFrames();
     if (!this.anims.exists("hamster-idle")) {
       this.anims.create({
         key: "hamster-idle",
-        frames: [{ key: "hamsterIdle", frame: 0 }],
+        frames: HAMSTER_IDLE_POSES.map((_, i) => ({
+          key: "hamsterIdle",
+          frame: `idle-pose-${i}`,
+        })),
+        frameRate: HAMSTER_IDLE_FRAME_RATE,
         repeat: -1,
       });
     }
@@ -753,8 +781,13 @@ export default class GameScene extends Phaser.Scene {
       });
     }
     this.hamsterIdleVisual = this.add
-      .sprite(this.player.x, this.player.y, "hamsterIdle", 0)
-      .setDisplaySize(HAMSTER_IDLE_DISPLAY_WIDTH, HAMSTER_IDLE_DISPLAY_HEIGHT)
+      .sprite(
+        this.player.x,
+        this.player.y + HAMSTER_IDLE_FEET_DY,
+        "hamsterIdle",
+        "idle-pose-0",
+      )
+      .setScale(HAMSTER_IDLE_SCALE) // one scale for every pose: the poses have different sizes, so no setDisplaySize
       .setVisible(false);
     this.tweens.add({
       targets: this.hamsterIdleVisual,
@@ -1991,6 +2024,19 @@ export default class GameScene extends Phaser.Scene {
     this.player.anims.play("hamster-run");
   }
 
+  // Register each idle pose as a named frame, cut around the artwork, with its pivot at the paws.
+  setupHamsterIdleFrames() {
+    const texture = this.textures.get("hamsterIdle");
+    HAMSTER_IDLE_POSES.forEach(([x, y, w, h, footX, footY], i) => {
+      const name = `idle-pose-${i}`;
+      if (texture.has(name)) return;
+      const frame = texture.add(name, 0, x, y, w, h);
+      frame.customPivot = true;
+      frame.pivotX = (footX - x) / w;
+      frame.pivotY = (footY - y) / h;
+    });
+  }
+
   playHamsterIdle() {
     this.hideRoboVisual();
     this.player.anims.stop();
@@ -1999,7 +2045,7 @@ export default class GameScene extends Phaser.Scene {
     this.player.setVisible(false);
     this.hamsterIdleVisual
       .setVisible(true)
-      .setPosition(this.player.x, this.player.y)
+      .setPosition(this.player.x, this.player.y + HAMSTER_IDLE_FEET_DY)
       .setFlipX(this.player.flipX)
       .setAlpha(this.player.alpha);
 
@@ -2238,8 +2284,10 @@ export default class GameScene extends Phaser.Scene {
       ? this.hamsterJumpVisual
       : this.hamsterIdleVisual;
     if (hamsterVisual.visible) {
+      // the idle poses are pinned at the paws, the jump art at the middle of its frame
+      const dy = hamsterVisual === this.hamsterIdleVisual ? HAMSTER_IDLE_FEET_DY : 0;
       hamsterVisual
-        .setPosition(this.player.x, this.player.y)
+        .setPosition(this.player.x, this.player.y + dy)
         .setFlipX(this.player.flipX)
         .setAlpha(this.player.alpha);
     }
