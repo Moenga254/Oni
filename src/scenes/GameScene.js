@@ -144,8 +144,8 @@ const HAMSTER_IDLE_FRAME_WIDTH = 384;
 const HAMSTER_IDLE_FRAME_HEIGHT = 252;
 const HAMSTER_IDLE_DISPLAY_WIDTH = 64;
 const HAMSTER_IDLE_DISPLAY_HEIGHT = 42;
-const ROBO_IDLE_FRAME_WIDTH = 248;
-const ROBO_IDLE_FRAME_HEIGHT = 640;
+const ROBO_IDLE_FRAME_WIDTH = 384;
+const ROBO_IDLE_FRAME_HEIGHT = 512;
 const ROBO_RUN_DISPLAY_WIDTH = 52;
 const ROBO_RUN_DISPLAY_HEIGHT = 64;
 
@@ -174,6 +174,10 @@ export default class GameScene extends Phaser.Scene {
       frameHeight: HAMSTER_IDLE_FRAME_HEIGHT,
     });
     this.load.spritesheet("roboIdle", "/assets/Robo-idle.png", {
+      frameWidth: ROBO_IDLE_FRAME_WIDTH,
+      frameHeight: ROBO_IDLE_FRAME_HEIGHT,
+    });
+    this.load.spritesheet("roboJump", "/assets/Robo-jump.png", {
       frameWidth: ROBO_IDLE_FRAME_WIDTH,
       frameHeight: ROBO_IDLE_FRAME_HEIGHT,
     });
@@ -596,7 +600,7 @@ export default class GameScene extends Phaser.Scene {
           start: 0,
           end: 7,
         }),
-        frameRate: 12,
+        frameRate: 16,
         repeat: -1,
       });
     }
@@ -606,6 +610,27 @@ export default class GameScene extends Phaser.Scene {
         key: "hamster-idle",
         frames: [{ key: "hamsterIdle", frame: 0 }],
         repeat: -1,
+      });
+    }
+    if (!this.anims.exists("robo-idle")) {
+      this.anims.create({
+        key: "robo-idle",
+        frames: this.anims.generateFrameNumbers("roboIdle", {
+          start: 0,
+          end: 7,
+        }),
+        frameRate: 5,
+        repeat: -1,
+      });
+    }
+    if (!this.anims.exists("robo-jump")) {
+      this.anims.create({
+        key: "robo-jump",
+        frames: this.anims.generateFrameNumbers("roboJump", {
+          start: 0,
+          end: 7,
+        }),
+        frameRate: 10,
       });
     }
     if (!this.anims.exists("hamster-jump-rise")) {
@@ -635,7 +660,7 @@ export default class GameScene extends Phaser.Scene {
           start: 0,
           end: 7,
         }),
-        frameRate: 10,
+        frameRate: 20,
         repeat: -1,
       });
     }
@@ -646,7 +671,7 @@ export default class GameScene extends Phaser.Scene {
           start: 0,
           end: 7,
         }),
-        frameRate: 10,
+        frameRate: 20,
         repeat: -1,
       });
     }
@@ -671,7 +696,7 @@ export default class GameScene extends Phaser.Scene {
       this.anims.create({
         key: "idle",
         frames: [{ key: "player", frame: 4 }],
-        frameRate: 20,
+        frameRate: 8,
       });
     }
 
@@ -694,7 +719,7 @@ export default class GameScene extends Phaser.Scene {
         ROBO_RUN_DISPLAY_WIDTH,
         ROBO_RUN_DISPLAY_HEIGHT,
       );
-      this.player.setVisible(true);
+      this.playRoboIdle();
     } else {
       this.player.setVisible(true);
       this.setPlayerAppearance("player", 4, 32, 48);
@@ -1932,6 +1957,35 @@ export default class GameScene extends Phaser.Scene {
         ROBO_RUN_DISPLAY_HEIGHT,
       );
     }
+
+    if (
+      !this.player.anims.isPlaying ||
+      this.player.anims.currentAnim?.key !== "robo-idle"
+    ) {
+      this.player.anims.play("robo-idle");
+    }
+  }
+
+  playRoboJump() {
+    this.hamsterIdleVisual.anims.stop();
+    this.hamsterIdleVisual.setVisible(false);
+    this.hamsterJumpVisual.anims.stop();
+    this.hamsterJumpVisual.setVisible(false);
+    this.player.setVisible(true).setFlipX(false);
+
+    if (this.player.texture.key !== "roboJump") {
+      this.player.anims.stop();
+      this.setPlayerAppearance(
+        "roboJump",
+        0,
+        ROBO_RUN_DISPLAY_WIDTH,
+        ROBO_RUN_DISPLAY_HEIGHT,
+      );
+    }
+
+    if (this.player.anims.currentAnim?.key !== "robo-jump") {
+      this.player.anims.play("robo-jump");
+    }
   }
 
   playRoboRun(direction) {
@@ -2075,7 +2129,8 @@ export default class GameScene extends Phaser.Scene {
         this.playHamsterIdle();
       }
     } else if (this.roboMode) {
-      if (goLeft) this.playRoboRun("left");
+      if (!onGround || this.player.body.velocity.y < 0) this.playRoboJump();
+      else if (goLeft) this.playRoboRun("left");
       else if (goRight) this.playRoboRun("right");
       else this.playRoboIdle();
     }
