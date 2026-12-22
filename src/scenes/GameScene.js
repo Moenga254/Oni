@@ -149,6 +149,57 @@ const ROBO_IDLE_FRAME_HEIGHT = 512;
 const ROBO_RUN_DISPLAY_WIDTH = 52;
 const ROBO_RUN_DISPLAY_HEIGHT = 64;
 
+// 🤖 Robo is drawn by a separate picture (this.roboVisual) that follows the physics body, exactly like the
+// hamster's idle/jump pictures. The physics body is set up once and is never touched when the picture changes,
+// so swapping idle / run / jump art can no longer move or resize the hitbox (that is what let him sink through platforms).
+//
+// The jump sheet was drawn with a smaller robot (head about 15% narrower than in the idle sheet), so it is scaled up
+// by ROBO_JUMP_SCALE to match. originX/originY are where the head centre and the boots sit in a jump frame
+// (measured: head centre x = 202px, boots y = 470px of a 384x512 frame). They are pinned to where the idle art's
+// head centre and boots are (ROBO_HEAD_DX / ROBO_FEET_DY from the player's centre), so he doesn't hover or sink
+// when the art swaps.
+const ROBO_JUMP_SCALE = 1.17;
+const ROBO_HEAD_DX = 2; // idle art's head centre sits ~2px right of the frame centre
+const ROBO_FEET_DY = 26; // idle art's boots sit 26px below the player's centre
+const ROBO_VIEW = {
+  idle: {
+    texture: "roboIdle",
+    width: ROBO_RUN_DISPLAY_WIDTH,
+    height: ROBO_RUN_DISPLAY_HEIGHT,
+    originX: 0.5,
+    originY: 0.5,
+    dx: 0,
+    dy: 0,
+  },
+  left: {
+    texture: "roboLeftRun",
+    width: ROBO_RUN_DISPLAY_WIDTH,
+    height: ROBO_RUN_DISPLAY_HEIGHT,
+    originX: 0.5,
+    originY: 0.5,
+    dx: 0,
+    dy: 0,
+  },
+  right: {
+    texture: "roboRightRun",
+    width: ROBO_RUN_DISPLAY_WIDTH,
+    height: ROBO_RUN_DISPLAY_HEIGHT,
+    originX: 0.5,
+    originY: 0.5,
+    dx: 0,
+    dy: 0,
+  },
+  jump: {
+    texture: "roboJump",
+    width: ROBO_RUN_DISPLAY_WIDTH * ROBO_JUMP_SCALE,
+    height: ROBO_RUN_DISPLAY_HEIGHT * ROBO_JUMP_SCALE,
+    originX: 202 / ROBO_IDLE_FRAME_WIDTH,
+    originY: 470 / ROBO_IDLE_FRAME_HEIGHT,
+    dx: ROBO_HEAD_DX,
+    dy: ROBO_FEET_DY,
+  },
+};
+
 export default class GameScene extends Phaser.Scene {
   constructor() {
     super("GameScene");
@@ -623,14 +674,40 @@ export default class GameScene extends Phaser.Scene {
         repeat: -1,
       });
     }
-    if (!this.anims.exists("robo-jump")) {
+    // The jump sheet is 8 frames: 0 crouch, 1 push-off, 2-4 rocket boost, 5 falling, 6 landing impact, 7 recovery.
+    // One 8-frame clip at a fixed speed could not match a jump whose length depends on the player (and the old
+    // 10fps clip ended its landing frames while Robo was still rising), so it is split by what the body is doing:
+    //   rise  frames 1-4 at 18fps (~0.22s, then holds the boost pose for the rest of the ~0.55s climb)
+    //   fall  frame 5, held until he touches down
+    //   land  frames 6-7 at 14fps (~0.14s), played once on touchdown
+    if (!this.anims.exists("robo-jump-rise")) {
       this.anims.create({
-        key: "robo-jump",
+        key: "robo-jump-rise",
         frames: this.anims.generateFrameNumbers("roboJump", {
-          start: 0,
+          start: 1,
+          end: 4,
+        }),
+        frameRate: 18,
+      });
+    }
+    if (!this.anims.exists("robo-jump-fall")) {
+      this.anims.create({
+        key: "robo-jump-fall",
+        frames: this.anims.generateFrameNumbers("roboJump", {
+          start: 5,
+          end: 5,
+        }),
+        frameRate: 8,
+      });
+    }
+    if (!this.anims.exists("robo-land")) {
+      this.anims.create({
+        key: "robo-land",
+        frames: this.anims.generateFrameNumbers("roboJump", {
+          start: 6,
           end: 7,
         }),
-        frameRate: 10,
+        frameRate: 14,
       });
     }
     if (!this.anims.exists("hamster-jump-rise")) {
@@ -691,6 +768,17 @@ export default class GameScene extends Phaser.Scene {
       .sprite(this.player.x, this.player.y, "hamsterJump", 0)
       .setDisplaySize(HAMSTER_IDLE_DISPLAY_WIDTH, HAMSTER_IDLE_DISPLAY_HEIGHT)
       .setVisible(false);
+    this.roboVisual = this.add
+      .sprite(this.player.x, this.player.y, "roboIdle", 0)
+      .setVisible(false);
+    this.roboView = ROBO_VIEW.idle;
+    this.roboAnimKey = null;
+    this.roboLandingUntil = 0;
+    // Follow the body AFTER physics has moved it this frame (POST_UPDATE), so the picture never lags a frame behind.
+    this.events.on(Phaser.Scenes.Events.POST_UPDATE, this.syncRoboVisual, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () =>
+      this.events.off(Phaser.Scenes.Events.POST_UPDATE, this.syncRoboVisual, this),
+    );
 
     if (!this.anims.exists("idle")) {
       this.anims.create({
@@ -1883,6 +1971,7 @@ export default class GameScene extends Phaser.Scene {
   }
 
   playHamsterRun() {
+    this.hideRoboVisual();
     if (this.hamsterIdleVisual.visible) {
       this.hamsterIdleVisual.anims.stop();
     }
@@ -1903,6 +1992,7 @@ export default class GameScene extends Phaser.Scene {
   }
 
   playHamsterIdle() {
+    this.hideRoboVisual();
     this.player.anims.stop();
     this.hamsterJumpVisual.anims.stop();
     this.hamsterJumpVisual.setVisible(false);
@@ -1924,6 +2014,7 @@ export default class GameScene extends Phaser.Scene {
   }
 
   playHamsterJump(falling) {
+    this.hideRoboVisual();
     this.hamsterIdleVisual.anims.stop();
     this.hamsterIdleVisual.setVisible(false);
     this.player.anims.stop();
@@ -1941,78 +2032,76 @@ export default class GameScene extends Phaser.Scene {
     }
   }
 
-  playRoboIdle() {
-    this.hamsterIdleVisual.anims.stop();
-    this.hamsterIdleVisual.setVisible(false);
-    this.hamsterJumpVisual.anims.stop();
-    this.hamsterJumpVisual.setVisible(false);
-    this.player.setVisible(true).setFlipX(false);
-
-    if (this.player.texture.key !== "roboIdle") {
-      this.player.anims.stop();
-      this.setPlayerAppearance(
-        "roboIdle",
-        0,
-        ROBO_RUN_DISPLAY_WIDTH,
-        ROBO_RUN_DISPLAY_HEIGHT,
-      );
-    }
-
-    if (
-      !this.player.anims.isPlaying ||
-      this.player.anims.currentAnim?.key !== "robo-idle"
-    ) {
-      this.player.anims.play("robo-idle");
-    }
+  // --- 🤖 Robo ---------------------------------------------------------------------------------------------
+  // The player sprite stays invisible and keeps its one fixed hitbox; roboVisual does all the drawing.
+  hideRoboVisual() {
+    this.roboAnimKey = null;
+    this.roboVisual.anims.stop();
+    this.roboVisual.setVisible(false);
   }
 
-  playRoboJump() {
+  // Put roboVisual where the body is (called every frame after physics, and whenever the art changes)
+  syncRoboVisual() {
+    if (!this.roboVisual || !this.roboVisual.visible) return;
+    const view = this.roboView;
+    this.roboVisual
+      .setPosition(this.player.x + view.dx, this.player.y + view.dy)
+      .setAlpha(this.player.alpha);
+  }
+
+  showRobo(viewName, animation, restart = false) {
     this.hamsterIdleVisual.anims.stop();
     this.hamsterIdleVisual.setVisible(false);
     this.hamsterJumpVisual.anims.stop();
     this.hamsterJumpVisual.setVisible(false);
-    this.player.setVisible(true).setFlipX(false);
+    this.player.anims.stop();
+    this.player.setVisible(false);
 
-    if (this.player.texture.key !== "roboJump") {
-      this.player.anims.stop();
-      this.setPlayerAppearance(
-        "roboJump",
-        0,
-        ROBO_RUN_DISPLAY_WIDTH,
-        ROBO_RUN_DISPLAY_HEIGHT,
-      );
-    }
+    const view = ROBO_VIEW[viewName];
+    const visual = this.roboVisual;
+    if (visual.texture.key !== view.texture) visual.setTexture(view.texture, 0);
+    visual
+      .setOrigin(view.originX, view.originY)
+      .setDisplaySize(view.width, view.height)
+      .setFlipX(false)
+      .setVisible(true);
+    this.roboView = view;
 
-    if (this.player.anims.currentAnim?.key !== "robo-jump") {
-      this.player.anims.play("robo-jump");
+    // Looping clips (idle / run) restart if they stopped; one-shot clips (rise / fall / land) play once and hold
+    // their last frame, so they only start when the clip changes (or when asked to restart).
+    const loops = animation === "robo-idle" || animation.startsWith("robo-run");
+    if (
+      restart ||
+      this.roboAnimKey !== animation ||
+      (loops && !visual.anims.isPlaying)
+    ) {
+      visual.anims.play(animation);
+      this.roboAnimKey = animation;
     }
+    this.syncRoboVisual();
+  }
+
+  playRoboIdle() {
+    this.showRobo("idle", "robo-idle");
+  }
+
+  playRoboJump(falling) {
+    this.roboLandingUntil = 0;
+    this.showRobo("jump", falling ? "robo-jump-fall" : "robo-jump-rise");
+  }
+
+  playRoboLand() {
+    this.roboLandingUntil = this.time.now + 140; // 2 frames at 14fps
+    this.showRobo("jump", "robo-land", true);
   }
 
   playRoboRun(direction) {
-    this.hamsterIdleVisual.anims.stop();
-    this.hamsterIdleVisual.setVisible(false);
-    this.hamsterJumpVisual.anims.stop();
-    this.hamsterJumpVisual.setVisible(false);
-    this.player.setVisible(true).setFlipX(false);
-
+    this.roboLandingUntil = 0;
     const isLeft = direction === "left";
-    const animation = isLeft ? "robo-run-left" : "robo-run-right";
-    const texture = isLeft ? "roboLeftRun" : "roboRightRun";
-    if (
-      this.player.anims.isPlaying &&
-      this.player.anims.currentAnim?.key === animation
-    ) {
-      return;
-    }
-
-    this.player.anims.stop();
-    this.setPlayerAppearance(
-      texture,
-      0,
-      ROBO_RUN_DISPLAY_WIDTH,
-      ROBO_RUN_DISPLAY_HEIGHT,
+    this.showRobo(
+      isLeft ? "left" : "right",
+      isLeft ? "robo-run-left" : "robo-run-right",
     );
-    this.player.anims.play(animation);
   }
 
   update() {
@@ -2049,6 +2138,7 @@ export default class GameScene extends Phaser.Scene {
         localStorage.setItem("selectedCharacter", "hamster");
       } else {
         this.roboMode = false;
+        this.hideRoboVisual();
         this.hamsterIdleVisual.anims.stop();
         this.hamsterIdleVisual.setVisible(false);
         this.hamsterJumpVisual.anims.stop();
@@ -2129,10 +2219,13 @@ export default class GameScene extends Phaser.Scene {
         this.playHamsterIdle();
       }
     } else if (this.roboMode) {
-      if (!onGround || this.player.body.velocity.y < 0) this.playRoboJump();
+      const vy = this.player.body.velocity.y;
+      const landing = this.time.now < this.roboLandingUntil;
+      if (!onGround || vy < 0) this.playRoboJump(vy > 0);
+      else if (this.wasInAir && !goLeft && !goRight) this.playRoboLand();
       else if (goLeft) this.playRoboRun("left");
       else if (goRight) this.playRoboRun("right");
-      else this.playRoboIdle();
+      else if (!landing) this.playRoboIdle(); // let the 2-frame landing clip finish first
     }
     if (this.wasInAir && onGround) {
       Particles.landDust(this, this.player.x, this.player.y + 20);
@@ -2470,6 +2563,7 @@ export default class GameScene extends Phaser.Scene {
     this.hamsterIdleVisual.setVisible(false);
     this.hamsterJumpVisual.anims.stop();
     this.hamsterJumpVisual.setVisible(false);
+    this.hideRoboVisual();
     this.player.setVisible(false);
     this.player.setVelocityX(0);
     this.player.setVelocityY(0);
