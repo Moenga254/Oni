@@ -22,6 +22,7 @@ export default class CharacterStoreScene extends Phaser.Scene {
       frameHeight: 252,
     });
     this.load.image("storeRobo", "/assets/Robo.png");
+    this.load.image("storeChibiFireGirl", "/assets/Chibi Fire Girl.png");
   }
 
   create(data = {}) {
@@ -79,6 +80,15 @@ export default class CharacterStoreScene extends Phaser.Scene {
         scale: 0.12,
         description:
           "A cheerful robot with dedicated left- and right-facing run animations.",
+      },
+      {
+        id: "chibi-fire-girl",
+        name: "Chibi Fire Girl",
+        texture: "storeChibiFireGirl",
+        frame: 0,
+        scale: 0.1,
+        comingSoon: true,
+        description: "A fiery new hero. Coming soon!",
       },
     ];
 
@@ -165,8 +175,18 @@ export default class CharacterStoreScene extends Phaser.Scene {
     // ---------------------------------------------------------------
     // Select + About
     // ---------------------------------------------------------------
-    makeButton(this, cx - 90, top + 388, 150, 48, "SELECT", 0x287a78, () =>
-      this.selectCharacter(), 18);
+    this.selectButton = makeButton(
+      this,
+      cx - 90,
+      top + 388,
+      150,
+      48,
+      "SELECT",
+      0x287a78,
+      () => this.selectCharacter(),
+      18,
+    );
+    this.selectButtonText = this.selectButton.getAt(1);
     makeButton(this, cx + 90, top + 388, 150, 48, "ABOUT", 0x4a3485, () =>
       this.showAbout(), 18);
 
@@ -180,11 +200,6 @@ export default class CharacterStoreScene extends Phaser.Scene {
     this.selectionStatus = this.add
       .text(cx, top + 432, "", { fontSize: "16px", color: "#00ff88" })
       .setOrigin(0.5);
-
-    if (this.savedId) {
-      const saved = this.characters.find((c) => c.id === this.savedId);
-      if (saved) this.selectionStatus.setText(`${saved.name} selected`);
-    }
 
     // ---------------------------------------------------------------
     // Keyboard: ← → browse, Enter/Space select, Esc exit
@@ -259,7 +274,17 @@ export default class CharacterStoreScene extends Phaser.Scene {
     this.characterImage.setTexture(character.texture, character.frame);
     this.characterImage.setScale(character.scale);
     this.characterName.setText(character.name);
-    this.selectedBadge.setVisible(character.id === this.savedId);
+    this.selectedBadge.setVisible(
+      !character.comingSoon && character.id === this.savedId,
+    );
+    this.selectButtonText.setText(character.comingSoon ? "COMING SOON!" : "SELECT");
+    this.selectButtonText.setFontSize(character.comingSoon ? "13px" : "18px");
+    if (character.comingSoon) {
+      this.selectionStatus.setText("Coming soon!");
+    } else {
+      const saved = this.characters.find((c) => c.id === this.savedId);
+      this.selectionStatus.setText(saved ? `${saved.name} selected` : "");
+    }
     this.drawDots();
   }
 
@@ -280,6 +305,10 @@ export default class CharacterStoreScene extends Phaser.Scene {
   // -----------------------------------------------------------------
   selectCharacter() {
     const character = this.characters[this.currentIndex];
+    if (character.comingSoon) {
+      this.selectionStatus.setText("Coming soon!");
+      return;
+    }
 
     localStorage.setItem("selectedCharacter", character.id);
     this.savedId = character.id;
