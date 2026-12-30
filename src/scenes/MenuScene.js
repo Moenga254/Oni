@@ -16,7 +16,13 @@ export default class MenuScene extends Phaser.Scene {
     super("MenuScene");
   }
 
+  preload() {
+    this.load.audio("menuMusic", "/assets/audio/Menu.mp3");
+  }
+
   create(data = {}) {
+    SoundManager.startBackground(this, "menuMusic");
+
     const camW = this.cameras.main.width;
     const camH = this.cameras.main.height;
     const cx = camW / 2;
@@ -168,8 +174,6 @@ export default class MenuScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     // ▶ Play and ☰ Level Select
-    SoundManager.stopMusic();
-
     let leaving = false;
     const go = (sceneKey) => {
       if (leaving) return;

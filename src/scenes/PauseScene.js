@@ -152,7 +152,7 @@ export default class PauseScene extends Phaser.Scene {
     // ▶ Buttons (kept outside the panel container so their tap areas stay put while it pops in)
     const py = top + 225;
     const leave = (sceneKey) => {
-      SoundManager.stopMusic();
+      SoundManager.stopBackground();
       this.scene.stop("PauseScene");
       this.scene.stop("GameScene");
       this.scene.start(sceneKey);
@@ -218,8 +218,11 @@ export default class PauseScene extends Phaser.Scene {
   }
 
   resumeGame() {
+    const game = this.scene.get("GameScene");
+    const track =
+      game.difficultyKey === "hard" ? "levelMusicHard" : "levelMusicEasy";
+    SoundManager.startBackground(this, track);
     this.scene.resume("GameScene");
     this.scene.stop("PauseScene");
-    SoundManager.startMusic(); // 👈 restart music when resuming
   }
 }

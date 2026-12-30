@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { EndlessMode } from "../data/EndlessMode.js";
+import SoundManager from "../utils/SoundManager.js";
 
 export default class EndlessScene extends Phaser.Scene {
 
@@ -19,6 +20,7 @@ export default class EndlessScene extends Phaser.Scene {
     }
 
     create() {
+        SoundManager.stopBackground();
 
         const width = this.scale.width;
         const height = this.scale.height;

@@ -262,6 +262,8 @@ export default class GameScene extends Phaser.Scene {
       frameWidth: 384,
       frameHeight: 512,
     });
+    this.load.audio("levelMusicEasy", "/assets/audio/Easy.mp3");
+    this.load.audio("levelMusicHard", "/assets/audio/Hard.mp3");
   }
 
   create() {
@@ -278,8 +280,6 @@ export default class GameScene extends Phaser.Scene {
 
     // 🔊 Init sound
     SoundManager.init(this);
-    SoundManager.stopMusic();
-    SoundManager.startMusic();
 
     this.gameOver = false;
     this.gameWon = false;
@@ -292,6 +292,10 @@ export default class GameScene extends Phaser.Scene {
     this.respawnPoint = [...levelData.playerStart]; // moves forward when you touch a checkpoint
     this.difficultyKey = getDifficulty(this.registry); // chosen on the Menu
     this.difficulty = DIFFICULTIES[this.difficultyKey];
+    SoundManager.startBackground(
+      this,
+      this.difficultyKey === "hard" ? "levelMusicHard" : "levelMusicEasy",
+    );
 
     this.physics.world.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
     this.cameras.main.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
@@ -2598,7 +2602,7 @@ export default class GameScene extends Phaser.Scene {
 
   pauseGame() {
     if (this.gameOver || this.gameWon) return;
-    SoundManager.stopMusic();
+    SoundManager.pauseBackground();
     this.scene.pause("GameScene");
     this.scene.launch("PauseScene");
   }
@@ -2606,7 +2610,7 @@ export default class GameScene extends Phaser.Scene {
   triggerGameOver(cause) {
     this.gameOver = true;
     SoundManager.play("gameover");
-    SoundManager.stopMusic();
+    SoundManager.stopBackground();
     this.hamsterIdleVisual.anims.stop();
     this.hamsterIdleVisual.setVisible(false);
     this.hamsterJumpVisual.anims.stop();
@@ -2629,7 +2633,7 @@ export default class GameScene extends Phaser.Scene {
   triggerWin() {
     this.gameWon = true;
     SoundManager.play("win");
-    SoundManager.stopMusic();
+    SoundManager.stopBackground();
     Particles.winCelebration(this);
 
     // Bonus score for remaining time

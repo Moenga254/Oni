@@ -1,10 +1,119 @@
 export default class SoundManager {
+  static backgroundSound = null;
+  static backgroundKey = null;
+  static backgroundVolume = 0.45;
+  static backgroundFadeInterval = null;
+  static backgroundFadeId = 0;
+
   static init(scene) {
     // Create all sounds procedurally using Web Audio
     const ctx = scene.sound.context;
 
     SoundManager.scene = scene;
     SoundManager.ctx = ctx;
+  }
+
+  static startBackground(scene, key) {
+    const current = SoundManager.backgroundSound;
+    if (
+      current &&
+      SoundManager.backgroundKey === key &&
+      (current.isPlaying || current.isPaused)
+    ) {
+      SoundManager.cancelBackgroundFade();
+      if (current.isPaused) current.resume();
+      SoundManager.fadeBackgroundVolume(
+        current,
+        SoundManager.backgroundVolume,
+      );
+      return;
+    }
+
+    const startTrack = () => {
+      const sound = scene.sound.add(key, { loop: true, volume: 0 });
+      SoundManager.backgroundSound = sound;
+      SoundManager.backgroundKey = key;
+      sound.play();
+      SoundManager.fadeBackgroundVolume(
+        sound,
+        SoundManager.backgroundVolume,
+      );
+    };
+
+    if (!current) {
+      startTrack();
+      return;
+    }
+
+    SoundManager.fadeBackgroundVolume(current, 0, 250, () => {
+      if (SoundManager.backgroundSound !== current) return;
+      SoundManager.destroyBackgroundSound(current);
+      startTrack();
+    });
+  }
+
+  static pauseBackground() {
+    const sound = SoundManager.backgroundSound;
+    if (!sound) return;
+
+    SoundManager.fadeBackgroundVolume(sound, 0, 200, () => {
+      if (SoundManager.backgroundSound === sound) sound.pause();
+    });
+  }
+
+  static stopBackground() {
+    const sound = SoundManager.backgroundSound;
+    if (!sound) return;
+
+    SoundManager.fadeBackgroundVolume(sound, 0, 250, () => {
+      SoundManager.destroyBackgroundSound(sound);
+    });
+  }
+
+  static fadeBackgroundVolume(sound, targetVolume, duration = 250, onComplete) {
+    SoundManager.cancelBackgroundFade();
+    const fadeId = SoundManager.backgroundFadeId;
+    const startVolume = sound.volume;
+    const startTime = Date.now();
+
+    const fadeInterval = setInterval(() => {
+      if (
+        fadeId !== SoundManager.backgroundFadeId ||
+        SoundManager.backgroundSound !== sound
+      ) {
+        clearInterval(fadeInterval);
+        if (SoundManager.backgroundFadeInterval === fadeInterval) {
+          SoundManager.backgroundFadeInterval = null;
+        }
+        return;
+      }
+
+      const progress = Math.min(1, (Date.now() - startTime) / duration);
+      sound.setVolume(startVolume + (targetVolume - startVolume) * progress);
+
+      if (progress === 1) {
+        clearInterval(fadeInterval);
+        SoundManager.backgroundFadeInterval = null;
+        if (onComplete) onComplete();
+      }
+    }, 16);
+    SoundManager.backgroundFadeInterval = fadeInterval;
+  }
+
+  static cancelBackgroundFade() {
+    if (SoundManager.backgroundFadeInterval !== null) {
+      clearInterval(SoundManager.backgroundFadeInterval);
+      SoundManager.backgroundFadeInterval = null;
+    }
+    SoundManager.backgroundFadeId++;
+  }
+
+  static destroyBackgroundSound(sound) {
+    if (SoundManager.backgroundSound !== sound) return;
+    sound.stop();
+    sound.destroy();
+    SoundManager.backgroundSound = null;
+    SoundManager.backgroundKey = null;
   }
 
   // 🎵 Play a procedural sound
@@ -118,63 +227,4 @@ export default class SoundManager {
     }
   }
 
-  // 🎵 Background music loop
-  static startMusic() {
-    const ctx = SoundManager.ctx;
-    if (!ctx) return;
-    if (ctx.state === "suspended") ctx.resume();
-
-    // Simple repeating melody
-    const melody = [
-      [392, 0.2],
-      [440, 0.2],
-      [494, 0.2],
-      [523, 0.4],
-      [494, 0.2],
-      [440, 0.2],
-      [392, 0.4],
-      [349, 0.2],
-      [392, 0.2],
-      [440, 0.2],
-      [392, 0.4],
-      [330, 0.2],
-      [349, 0.2],
-      [392, 0.6],
-    ];
-
-    let time = ctx.currentTime + 0.1;
-    const totalDuration = melody.reduce((sum, [, d]) => sum + d, 0);
-
-    const playMelody = (startTime) => {
-      melody.forEach(([freq, dur]) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.type = "triangle";
-        osc.frequency.value = freq;
-        gain.gain.setValueAtTime(0, startTime);
-        gain.gain.linearRampToValueAtTime(0.08, startTime + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, startTime + dur);
-        osc.start(startTime);
-        osc.stop(startTime + dur);
-        startTime += dur;
-      });
-    };
-
-    // Play immediately and loop
-    playMelody(time);
-    SoundManager.musicInterval = setInterval(() => {
-      if (ctx.state !== "closed") {
-        playMelody(ctx.currentTime + 0.05);
-      }
-    }, totalDuration * 1000);
-  }
-
-  static stopMusic() {
-    if (SoundManager.musicInterval) {
-      clearInterval(SoundManager.musicInterval);
-      SoundManager.musicInterval = null;
-    }
-  }
 }

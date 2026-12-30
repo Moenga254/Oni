@@ -1,5 +1,6 @@
 import { levels } from "../data/levels.js";
 import { THEMES } from "./LevelSelectScene.js";
+import SoundManager from "../utils/SoundManager.js";
 
 // ⏳ The loading screen shown before a level starts. It lasts 5 seconds and then opens the level.
 // It uses the level's own background colours and accent colour, so each level's loader matches it.
@@ -13,6 +14,8 @@ export default class LoadingScene extends Phaser.Scene {
 
   // data.progress is only set when the screen is redrawn after a resize (0..1, how far it had got)
   create(data = {}) {
+    SoundManager.stopBackground();
+
     const W = this.cameras.main.width;
     const H = this.cameras.main.height;
     const cx = W / 2;

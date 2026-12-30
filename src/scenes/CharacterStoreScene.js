@@ -1,3 +1,4 @@
+import SoundManager from "../utils/SoundManager.js";
 import { makeButton } from "../utils/Button.js";
 
 // 🛍️ Character store. Laid out for an 800x450 screen and centred on wider or taller ones;
@@ -23,9 +24,12 @@ export default class CharacterStoreScene extends Phaser.Scene {
     });
     this.load.image("storeRobo", "/assets/Robo.png");
     this.load.image("storeChibiFireGirl", "/assets/Chibi Fire Girl.png");
+    this.load.audio("storeMusic", "/assets/audio/Store.mp3");
   }
 
   create(data = {}) {
+    SoundManager.startBackground(this, "storeMusic");
+
     const camW = this.cameras.main.width;
     const camH = this.cameras.main.height;
     const cx = camW / 2;
