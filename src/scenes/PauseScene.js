@@ -1,7 +1,7 @@
 import SoundManager from "../utils/SoundManager.js";
 import { levels } from "../data/levels.js";
 import { DIFFICULTIES } from "../data/Difficulty.js";
-import { makeButton } from "../utils/Button.js";
+import { makeButton, makeMuteButton } from "../utils/Button.js";
 
 // ⏸ The pause screen: drawn on top of the frozen level, with how the run is going and what to do next.
 // Laid out for 800x450 and centred on wider or taller screens.
@@ -200,6 +200,13 @@ export default class PauseScene extends Phaser.Scene {
       0x3a2e60,
       () => leave("MenuScene"),
       16,
+    );
+    makeMuteButton(
+      this,
+      cx + 158,
+      top + 370,
+      SoundManager.muted,
+      () => SoundManager.toggleMute(this),
     );
 
     // ⏸ ESC or P to resume

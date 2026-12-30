@@ -4,6 +4,8 @@ export default class SoundManager {
   static backgroundVolume = 0.45;
   static backgroundFadeInterval = null;
   static backgroundFadeId = 0;
+  static muted = false;
+  static sfxGain = null;
 
   static init(scene) {
     // Create all sounds procedurally using Web Audio
@@ -11,6 +13,29 @@ export default class SoundManager {
 
     SoundManager.scene = scene;
     SoundManager.ctx = ctx;
+    if (!SoundManager.sfxGain || SoundManager.sfxGain.context !== ctx) {
+      if (SoundManager.sfxGain) SoundManager.sfxGain.disconnect();
+      SoundManager.sfxGain = ctx.createGain();
+      SoundManager.sfxGain.connect(ctx.destination);
+    }
+    SoundManager.sfxGain.gain.setValueAtTime(
+      SoundManager.muted ? 0 : 1,
+      ctx.currentTime,
+    );
+    scene.sound.setMute(SoundManager.muted);
+  }
+
+  static toggleMute(scene) {
+    SoundManager.muted = !SoundManager.muted;
+    scene.sound.setMute(SoundManager.muted);
+    if (SoundManager.sfxGain) {
+      SoundManager.sfxGain.gain.setTargetAtTime(
+        SoundManager.muted ? 0 : 1,
+        SoundManager.ctx.currentTime,
+        0.015,
+      );
+    }
+    return SoundManager.muted;
   }
 
   static startBackground(scene, key) {
@@ -129,7 +154,7 @@ export default class SoundManager {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(SoundManager.sfxGain);
         osc.type = "sine";
         osc.frequency.setValueAtTime(300, ctx.currentTime);
         osc.frequency.exponentialRampToValueAtTime(600, ctx.currentTime + 0.1);
@@ -144,7 +169,7 @@ export default class SoundManager {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(SoundManager.sfxGain);
         osc.type = "sine";
         osc.frequency.setValueAtTime(800, ctx.currentTime);
         osc.frequency.exponentialRampToValueAtTime(
@@ -178,7 +203,7 @@ export default class SoundManager {
         filter.frequency.value = 400;
         source.connect(filter);
         filter.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(SoundManager.sfxGain);
         gain.gain.setValueAtTime(0.6, ctx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
         source.start(ctx.currentTime);
@@ -192,7 +217,7 @@ export default class SoundManager {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(SoundManager.sfxGain);
           osc.type = "square";
           osc.frequency.value = freq;
           const t = ctx.currentTime + i * 0.15;
@@ -212,7 +237,7 @@ export default class SoundManager {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(SoundManager.sfxGain);
           osc.type = "sawtooth";
           osc.frequency.value = freq;
           const t = ctx.currentTime + i * 0.2;
