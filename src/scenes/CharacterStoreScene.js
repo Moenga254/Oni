@@ -1,5 +1,6 @@
 import SoundManager from "../utils/SoundManager.js";
 import { makeButton } from "../utils/Button.js";
+import { fadeToScene, FADE } from "../utils/Transitions.js";
 
 // 🛍️ Character store. Laid out for an 800x450 screen and centred on wider or taller ones;
 // the background always fills the whole screen (same approach as MenuScene).
@@ -233,7 +234,7 @@ export default class CharacterStoreScene extends Phaser.Scene {
   }
 
   exitToMenu() {
-    this.scene.start("MenuScene");
+    fadeToScene(this, "MenuScene", undefined, { duration: FADE.menu });
   }
 
   // -----------------------------------------------------------------

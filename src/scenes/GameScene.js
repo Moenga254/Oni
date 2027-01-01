@@ -49,6 +49,7 @@ import {
 } from "../data/Difficulty.js";
 import SoundManager from "../utils/SoundManager.js";
 import Particles from "../utils/Particles.js";
+import { fadeInScene, fadeToScene, FADE } from "../utils/Transitions.js";
 
 // 🪂 Player gravity. The total pull = 300 (world gravity, main.js) + the player's own value below.
 //   Going UP is unchanged, so the jump is exactly as high as before (apex ~164px).
@@ -175,6 +176,17 @@ const FIREGIRL_FRAME_HEIGHT = 512;
 const FIREGIRL_JUMP_FRAME_HEIGHT = 256;
 const FIREGIRL_DISPLAY_WIDTH = 62;
 const FIREGIRL_DISPLAY_HEIGHT = 70;
+const FIREGIRL_JUMP_SHEET_SCALE = FIREGIRL_FRAME_HEIGHT / FIREGIRL_JUMP_FRAME_HEIGHT; // 2
+const FIREGIRL_JUMP_DISPLAY_WIDTH = FIREGIRL_DISPLAY_WIDTH * FIREGIRL_JUMP_SHEET_SCALE;
+const FIREGIRL_JUMP_DISPLAY_HEIGHT =
+  FIREGIRL_DISPLAY_HEIGHT * (FIREGIRL_JUMP_FRAME_HEIGHT / FIREGIRL_FRAME_HEIGHT) * FIREGIRL_JUMP_SHEET_SCALE;
+  const FIREGIRL_TEXTURE_SIZE = {
+  fireGirlIdle: [FIREGIRL_DISPLAY_WIDTH, FIREGIRL_DISPLAY_HEIGHT],
+  fireGirlRunLeft: [FIREGIRL_DISPLAY_WIDTH, FIREGIRL_DISPLAY_HEIGHT],
+  fireGirlRunRight: [FIREGIRL_DISPLAY_WIDTH, FIREGIRL_DISPLAY_HEIGHT],
+  fireGirlJump: [FIREGIRL_JUMP_DISPLAY_WIDTH, FIREGIRL_JUMP_DISPLAY_HEIGHT],
+  fireGirlDoubleJump: [FIREGIRL_JUMP_DISPLAY_WIDTH, FIREGIRL_JUMP_DISPLAY_HEIGHT],
+};
 const FIREGIRL_ANIMATION_TEXTURES = {
   "firegirl-idle": "fireGirlIdle",
   "firegirl-run-left": "fireGirlRunLeft",
@@ -317,6 +329,7 @@ export default class GameScene extends Phaser.Scene {
   }
 
   create() {
+    fadeInScene(this, FADE.fadeIn);
     // 👇 Load current level data
     const levelIndex = this.registry.get("currentLevel") || 0;
     this.currentLevel = levelIndex;
@@ -2315,7 +2328,7 @@ export default class GameScene extends Phaser.Scene {
     this.fireGirlVisual
       .setPosition(
         this.player.x,
-        this.player.body.bottom - FIREGIRL_DISPLAY_HEIGHT / 2,
+        this.player.body.bottom - this.fireGirlVisual.displayHeight / 2,
       )
       .setFlipX(running ? false : this.player.flipX)
       .setAlpha(this.player.alpha);
@@ -2342,8 +2355,9 @@ export default class GameScene extends Phaser.Scene {
     if (this.fireGirlVisual.texture.key !== texture) {
       this.fireGirlVisual.setTexture(texture, 0);
     }
+    const [displayWidth, displayHeight] = FIREGIRL_TEXTURE_SIZE[texture];
     this.fireGirlVisual
-      .setDisplaySize(FIREGIRL_DISPLAY_WIDTH, FIREGIRL_DISPLAY_HEIGHT)
+      .setDisplaySize(displayWidth, displayHeight)
       .setVisible(true);
 
     const looping = animation.endsWith("-idle") || animation.includes("-run-");
@@ -2489,6 +2503,15 @@ export default class GameScene extends Phaser.Scene {
       this._lastGroundedAt = now;
     }
 
+ if (
+      this.fireGirlMode &&
+      this.jumpCount === 0 &&
+      !physicallyGrounded &&
+      now - this._lastGroundedAt > 100
+    ) {
+      this.jumpCount = 1;
+    }
+
     const jumpBuffered = now - this._jumpPressedAt <= 130;
     if (jumpBuffered) {
       const firstJumpAvailable =
@@ -2513,9 +2536,9 @@ export default class GameScene extends Phaser.Scene {
             this.showFireGirl("firegirl-jump", true);
           }
         }
-      } else if (this.fireGirlMode && this.jumpCount >= 2) {
-        this._jumpPressedAt = -Infinity;
       }
+      // (A press with no jumps left is kept for its 130 ms, like for every other character, so a tap just before
+      // landing still jumps on landing. It used to be thrown away for Fire Girl after her second jump.)
     }
 
     // Heavier gravity on the way DOWN (same jump height, quicker landing)
@@ -2803,7 +2826,7 @@ export default class GameScene extends Phaser.Scene {
     if (!this.finishData) return;
     const data = this.finishData;
     this.finishData = null; // only ever finish once
-    this.scene.start("GameOverScene", data);
+    fadeToScene(this, "GameOverScene", data, { duration: FADE.levelWon });
   }
 
   hitEnemy(player, enemyBody) {
@@ -2898,15 +2921,20 @@ export default class GameScene extends Phaser.Scene {
     this.player.setVisible(false);
     this.player.setVelocityX(0);
     this.player.setVelocityY(0);
-    this.scene.start("GameOverScene", {
-      won: false,
-      score: this.score,
-      currentLevel: this.currentLevel,
-      timeLeft: this.timeLeft,
-      cause,
-      difficulty: this.difficultyKey,
-      progress: this.player.x / this.worldWidth, // how far along the level you got
-    });
+    fadeToScene(
+      this,
+      "GameOverScene",
+      {
+        won: false,
+        score: this.score,
+        currentLevel: this.currentLevel,
+        timeLeft: this.timeLeft,
+        cause,
+        difficulty: this.difficultyKey,
+        progress: this.player.x / this.worldWidth, // how far along the level you got
+      },
+      { duration: FADE.gameOver }, // the slowest fade in the game: losing deserves a moment
+    );
   }
 
   triggerWin() {

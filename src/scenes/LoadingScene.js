@@ -1,6 +1,7 @@
 import { levels } from "../data/levels.js";
 import { THEMES } from "./LevelSelectScene.js";
 import SoundManager from "../utils/SoundManager.js";
+import { fadeToScene, FADE } from "../utils/Transitions.js";
 
 // ⏳ The loading screen shown before a level starts. It lasts 5 seconds and then opens the level.
 // It uses the level's own background colours and accent colour, so each level's loader matches it.
@@ -142,7 +143,7 @@ export default class LoadingScene extends Phaser.Scene {
       onUpdate: draw,
       onComplete: () => {
         leaving = true;
-        this.scene.start("GameScene");
+        fadeToScene(this, "GameScene", undefined, { duration: FADE.intoLevel });
       },
     });
 

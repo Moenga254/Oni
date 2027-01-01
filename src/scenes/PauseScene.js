@@ -2,6 +2,7 @@ import SoundManager from "../utils/SoundManager.js";
 import { levels } from "../data/levels.js";
 import { DIFFICULTIES } from "../data/Difficulty.js";
 import { makeButton, makeMuteButton } from "../utils/Button.js";
+import { FADE } from "../utils/Transitions.js";
 
 // ⏸ The pause screen: drawn on top of the frozen level, with how the run is going and what to do next.
 // Laid out for 800x450 and centred on wider or taller screens.
@@ -151,11 +152,26 @@ export default class PauseScene extends Phaser.Scene {
 
     // ▶ Buttons (kept outside the panel container so their tap areas stay put while it pops in)
     const py = top + 225;
+    // The level underneath is paused, so its camera can't fade. A black sheet over everything does the same job.
+    let leaving = false;
     const leave = (sceneKey) => {
+      if (leaving) return;
+      leaving = true;
       SoundManager.stopBackground();
-      this.scene.stop("PauseScene");
-      this.scene.stop("GameScene");
-      this.scene.start(sceneKey);
+      const sheet = this.add
+        .rectangle(cx, H / 2, W * 3, H * 3, 0x000000)
+        .setDepth(1000)
+        .setAlpha(0);
+      this.tweens.add({
+        targets: sheet,
+        alpha: 1,
+        duration: FADE.menu,
+        onComplete: () => {
+          this.scene.stop("PauseScene");
+          this.scene.stop("GameScene");
+          this.scene.start(sceneKey);
+        },
+      });
     };
     makeButton(
       this,

@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { EndlessMode } from "../data/EndlessMode.js";
 import SoundManager from "../utils/SoundManager.js";
+import { fadeInScene, fadeToScene, FADE } from "../utils/Transitions.js";
 
 export default class EndlessScene extends Phaser.Scene {
 
@@ -20,6 +21,7 @@ export default class EndlessScene extends Phaser.Scene {
     }
 
     create() {
+        fadeInScene(this, FADE.fadeIn);
         SoundManager.stopBackground();
 
         const width = this.scale.width;
@@ -527,7 +529,7 @@ export default class EndlessScene extends Phaser.Scene {
         ).setOrigin(0.5).setDepth(201);
 
         this.input.keyboard.once("keydown-R", () => {
-            this.scene.restart();
+            fadeToScene(this, "EndlessScene", undefined, { duration: FADE.menu });
         });
     }
 
