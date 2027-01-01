@@ -4,8 +4,9 @@ import {
   getDifficulty,
   saveDifficulty,
 } from "../data/Difficulty.js";
-import { makeButton } from "../utils/Button.js";
+import { makeButton, makeMuteButton } from "../utils/Button.js";
 import { enterFullscreen } from "../utils/Fullscreen.js";
+import { fadeToScene, FADE } from "../utils/Transitions.js";
 
 // 🏯 The title screen. The content is laid out for an 800x450 screen and centred on wider or taller ones;
 // the background always fills the whole screen.
@@ -16,7 +17,13 @@ export default class MenuScene extends Phaser.Scene {
     super("MenuScene");
   }
 
+  preload() {
+    this.load.audio("menuMusic", "/assets/audio/Menu.mp3");
+  }
+
   create(data = {}) {
+    SoundManager.startBackground(this, "menuMusic");
+
     const camW = this.cameras.main.width;
     const camH = this.cameras.main.height;
     const cx = camW / 2;
@@ -168,8 +175,6 @@ export default class MenuScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     // ▶ Play and ☰ Level Select
-    SoundManager.stopMusic();
-
     let leaving = false;
     const go = (sceneKey) => {
       if (leaving) return;
@@ -212,19 +217,31 @@ export default class MenuScene extends Phaser.Scene {
       ease: "Sine.InOut",
     });
 
-    this.add
-      .text(cx, top + 428,{
-        fontSize: "13px",
-        color: "#a99cc8",
-      })
-      .setOrigin(0.5);
-
     // ⌨️ Keyboard: SPACE or ENTER to start, ← → to change difficulty
     this.input.keyboard.once("keydown-SPACE", startGame);
     this.input.keyboard.once("keydown-ENTER", startGame);
     this.input.keyboard.on("keydown-LEFT", () => this.changeDifficulty(-1));
     this.input.keyboard.on("keydown-RIGHT", () => this.changeDifficulty(1));
 
+    // Keep the store button above the background and the rest of the menu display list.
+    makeButton(
+      this,
+      camW - 70,
+      top + 32,
+      120,
+      42,
+      "STORE",
+      0x4a3485,
+      () => fadeToScene(this, "CharacterStoreScene", undefined, { duration: FADE.menu }),
+      16,
+    );
+    makeMuteButton(
+      this,
+      40,
+      top + 32,
+      SoundManager.muted,
+      () => SoundManager.toggleMute(this),
+    );
   }
 
   // 🌄 Dusk sky, stars and a moon, purple mountains, a red gate on the hill, drifting mist and rising embers

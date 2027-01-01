@@ -1,6 +1,7 @@
 import { levels } from "../data/levels.js";
 import { getBestStars, loadStars, MAX_STARS, STAR_MODES } from "../data/Stars.js";
 import { drawStarRow } from "../utils/Starrow.js";
+import SoundManager from "../utils/SoundManager.js";
 import { enterFullscreen } from "../utils/Fullscreen.js";
 
 // 🧭 Layout: levels flow in rows of 3, going DOWN the screen.
@@ -42,7 +43,13 @@ export default class LevelSelectScene extends Phaser.Scene {
     super("LevelSelectScene");
   }
 
+  preload() {
+    this.load.audio("levelSelectMusic", "/assets/audio/Levelselect.mp3");
+  }
+
   create(data = {}) {
+    SoundManager.startBackground(this, "levelSelectMusic");
+
     const W = this.cameras.main.width;
     const H = this.cameras.main.height;
     const top = Math.max(0, (H - 450) / 2);

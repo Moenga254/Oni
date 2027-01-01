@@ -7,6 +7,8 @@ import LevelSelectScene from "./scenes/LevelSelectScene.js";
 import LoadingScene from "./scenes/LoadingScene.js";
 import EndlessScene from "./scenes/EndlessScene.js";
 import { setupPWA } from "./pwa.js";
+import CharacterStoreScene from "./scenes/CharacterStoreScene.js";
+
 
 const config = {
   type: Phaser.AUTO,
@@ -35,7 +37,7 @@ const config = {
     },
   },
 
-  scene: [MenuScene, GameScene, GameOverScene, PauseScene, LevelSelectScene, LoadingScene, EndlessScene],
+  scene: [MenuScene, GameScene, GameOverScene, PauseScene, LevelSelectScene, LoadingScene, EndlessScene, CharacterStoreScene],
 };
 
 const game = new Phaser.Game(config);
