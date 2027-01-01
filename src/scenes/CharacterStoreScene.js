@@ -91,8 +91,7 @@ export default class CharacterStoreScene extends Phaser.Scene {
         texture: "storeChibiFireGirl",
         frame: 0,
         scale: 0.1,
-        comingSoon: true,
-        description: "A fiery new hero. Coming soon!",
+        description: "A fiery hero with a two-stage, fire-powered jump.",
       },
     ];
 

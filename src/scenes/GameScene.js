@@ -170,6 +170,20 @@ const ROBO_IDLE_FRAME_WIDTH = 384;
 const ROBO_IDLE_FRAME_HEIGHT = 512;
 const ROBO_RUN_DISPLAY_WIDTH = 52;
 const ROBO_RUN_DISPLAY_HEIGHT = 64;
+const FIREGIRL_FRAME_WIDTH = 384;
+const FIREGIRL_FRAME_HEIGHT = 512;
+const FIREGIRL_JUMP_FRAME_HEIGHT = 256;
+const FIREGIRL_DISPLAY_WIDTH = 62;
+const FIREGIRL_DISPLAY_HEIGHT = 70;
+const FIREGIRL_ANIMATION_TEXTURES = {
+  "firegirl-idle": "fireGirlIdle",
+  "firegirl-run-left": "fireGirlRunLeft",
+  "firegirl-run-right": "fireGirlRunRight",
+  "firegirl-jump": "fireGirlJump",
+  "firegirl-rise": "fireGirlJump",
+  "firegirl-fall": "fireGirlJump",
+  "firegirl-double-jump": "fireGirlDoubleJump",
+};
 
 // 🤖 Robo is drawn by a separate picture (this.roboVisual) that follows the physics body, exactly like the
 // hamster's idle/jump pictures. The physics body is set up once and is never touched when the picture changes,
@@ -262,6 +276,42 @@ export default class GameScene extends Phaser.Scene {
       frameWidth: 384,
       frameHeight: 512,
     });
+    this.load.spritesheet("fireGirlIdle", "/assets/Chibi Fire Girl idle.png", {
+      frameWidth: FIREGIRL_FRAME_WIDTH,
+      frameHeight: FIREGIRL_FRAME_HEIGHT,
+    });
+    this.load.spritesheet(
+      "fireGirlRunLeft",
+      "/assets/Chibi Fire Girl left run sprite sheet.png",
+      {
+        frameWidth: FIREGIRL_FRAME_WIDTH,
+        frameHeight: FIREGIRL_FRAME_HEIGHT,
+      },
+    );
+    this.load.spritesheet(
+      "fireGirlRunRight",
+      "/assets/Chibi Girl right Running Sprite Sheet.png",
+      {
+        frameWidth: FIREGIRL_FRAME_WIDTH,
+        frameHeight: FIREGIRL_FRAME_HEIGHT,
+      },
+    );
+    this.load.spritesheet(
+      "fireGirlJump",
+      "/assets/Chibi Fire Girl Jump-1.png",
+      {
+        frameWidth: FIREGIRL_FRAME_WIDTH,
+        frameHeight: FIREGIRL_JUMP_FRAME_HEIGHT,
+      },
+    );
+    this.load.spritesheet(
+      "fireGirlDoubleJump",
+      "/assets/Chibi Fire Girl Jump-2.png",
+      {
+        frameWidth: FIREGIRL_FRAME_WIDTH,
+        frameHeight: FIREGIRL_JUMP_FRAME_HEIGHT,
+      },
+    );
     this.load.audio("levelMusicEasy", "/assets/audio/Easy.mp3");
     this.load.audio("levelMusicHard", "/assets/audio/Hard.mp3");
   }
@@ -784,6 +834,74 @@ export default class GameScene extends Phaser.Scene {
         repeat: -1,
       });
     }
+    if (!this.anims.exists("firegirl-idle")) {
+      this.anims.create({
+        key: "firegirl-idle",
+        frames: this.anims.generateFrameNumbers("fireGirlIdle", {
+          start: 0,
+          end: 7,
+        }),
+        frameRate: 6,
+        repeat: -1,
+      });
+    }
+    if (!this.anims.exists("firegirl-run-left")) {
+      this.anims.create({
+        key: "firegirl-run-left",
+        frames: this.anims.generateFrameNumbers("fireGirlRunLeft", {
+          start: 0,
+          end: 7,
+        }),
+        frameRate: 14,
+        repeat: -1,
+      });
+    }
+    if (!this.anims.exists("firegirl-run-right")) {
+      this.anims.create({
+        key: "firegirl-run-right",
+        frames: this.anims.generateFrameNumbers("fireGirlRunRight", {
+          start: 0,
+          end: 7,
+        }),
+        frameRate: 14,
+        repeat: -1,
+      });
+    }
+    if (!this.anims.exists("firegirl-jump")) {
+      this.anims.create({
+        key: "firegirl-jump",
+        frames: this.anims.generateFrameNumbers("fireGirlJump", {
+          start: 0,
+          end: 4,
+        }),
+        frameRate: 12,
+      });
+    }
+    if (!this.anims.exists("firegirl-rise")) {
+      this.anims.create({
+        key: "firegirl-rise",
+        frames: [{ key: "fireGirlJump", frame: 4 }],
+        frameRate: 1,
+      });
+    }
+    if (!this.anims.exists("firegirl-fall")) {
+      this.anims.create({
+        key: "firegirl-fall",
+        frames: [{ key: "fireGirlJump", frame: 5 }],
+        frameRate: 1,
+      });
+    }
+    if (!this.anims.exists("firegirl-double-jump")) {
+      this.anims.create({
+        key: "firegirl-double-jump",
+        frames: this.anims.generateFrameNumbers("fireGirlDoubleJump", {
+          start: 0,
+          end: 7,
+        }),
+        frameRate: 12,
+        repeat: 0,
+      });
+    }
     this.hamsterIdleVisual = this.add
       .sprite(
         this.player.x,
@@ -811,10 +929,37 @@ export default class GameScene extends Phaser.Scene {
     this.roboView = ROBO_VIEW.idle;
     this.roboAnimKey = null;
     this.roboLandingUntil = 0;
+    this.fireGirlVisual = this.add
+      .sprite(this.player.x, this.player.y, "fireGirlIdle", 0)
+      .setDisplaySize(FIREGIRL_DISPLAY_WIDTH, FIREGIRL_DISPLAY_HEIGHT)
+      .setVisible(false);
+    this.fireGirlAnimKey = null;
+    this.fireGirlDoubleJumpPlaying = false;
+    this.fireGirlVisual.on(
+      Phaser.Animations.Events.ANIMATION_COMPLETE,
+      this.onFireGirlAnimationComplete,
+      this,
+    );
     // Follow the body AFTER physics has moved it this frame (POST_UPDATE), so the picture never lags a frame behind.
     this.events.on(Phaser.Scenes.Events.POST_UPDATE, this.syncRoboVisual, this);
+    this.events.on(
+      Phaser.Scenes.Events.POST_UPDATE,
+      this.syncFireGirlVisual,
+      this,
+    );
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () =>
-      this.events.off(Phaser.Scenes.Events.POST_UPDATE, this.syncRoboVisual, this),
+      this.events.off(
+        Phaser.Scenes.Events.POST_UPDATE,
+        this.syncRoboVisual,
+        this,
+      ),
+    );
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () =>
+      this.events.off(
+        Phaser.Scenes.Events.POST_UPDATE,
+        this.syncFireGirlVisual,
+        this,
+      ),
     );
 
     if (!this.anims.exists("idle")) {
@@ -828,6 +973,7 @@ export default class GameScene extends Phaser.Scene {
     const selectedCharacter = localStorage.getItem("selectedCharacter");
     this.hamsterMode = selectedCharacter === "hamster";
     this.roboMode = selectedCharacter === "robo";
+    this.fireGirlMode = selectedCharacter === "chibi-fire-girl";
     if (this.hamsterMode) {
       this.setPlayerAppearance(
         "hamsterRun",
@@ -845,6 +991,8 @@ export default class GameScene extends Phaser.Scene {
         ROBO_RUN_DISPLAY_HEIGHT,
       );
       this.playRoboIdle();
+    } else if (this.fireGirlMode) {
+      this.showFireGirl("firegirl-idle");
     } else {
       this.player.setVisible(true);
       this.setPlayerAppearance("player", 4, 32, 48);
@@ -1217,6 +1365,7 @@ export default class GameScene extends Phaser.Scene {
     // Jump timing (see update()): last time a jump was requested / last time we stood on the ground
     this._jumpPressedAt = -Infinity;
     this._lastGroundedAt = -Infinity;
+    this.jumpCount = 0;
 
     // Optional FPS counter: open the game with ?fps in the address bar to check phone performance
     if (new URLSearchParams(window.location.search).has("fps")) {
@@ -2154,6 +2303,88 @@ export default class GameScene extends Phaser.Scene {
     );
   }
 
+  onFireGirlAnimationComplete(animation) {
+    if (animation.key === "firegirl-double-jump") {
+      this.fireGirlDoubleJumpPlaying = false;
+    }
+  }
+
+  syncFireGirlVisual() {
+    if (!this.fireGirlVisual || !this.fireGirlVisual.visible) return;
+    const running = this.fireGirlAnimKey?.startsWith("firegirl-run-");
+    this.fireGirlVisual
+      .setPosition(
+        this.player.x,
+        this.player.body.bottom - FIREGIRL_DISPLAY_HEIGHT / 2,
+      )
+      .setFlipX(running ? false : this.player.flipX)
+      .setAlpha(this.player.alpha);
+  }
+
+  hideFireGirlVisual() {
+    this.fireGirlDoubleJumpPlaying = false;
+    this.fireGirlAnimKey = null;
+    this.fireGirlVisual.anims.stop();
+    this.fireGirlVisual.setVisible(false);
+  }
+
+  showFireGirl(animation, restart = false) {
+    const texture = FIREGIRL_ANIMATION_TEXTURES[animation];
+
+    this.hideRoboVisual();
+    this.hamsterIdleVisual.anims.stop();
+    this.hamsterIdleVisual.setVisible(false);
+    this.hamsterJumpVisual.anims.stop();
+    this.hamsterJumpVisual.setVisible(false);
+    this.player.anims.stop();
+    this.player.setVisible(false);
+
+    if (this.fireGirlVisual.texture.key !== texture) {
+      this.fireGirlVisual.setTexture(texture, 0);
+    }
+    this.fireGirlVisual
+      .setDisplaySize(FIREGIRL_DISPLAY_WIDTH, FIREGIRL_DISPLAY_HEIGHT)
+      .setVisible(true);
+
+    const looping = animation.endsWith("-idle") || animation.includes("-run-");
+    if (
+      restart ||
+      this.fireGirlAnimKey !== animation ||
+      (looping && !this.fireGirlVisual.anims.isPlaying)
+    ) {
+      this.fireGirlVisual.anims.play(animation);
+      this.fireGirlAnimKey = animation;
+    }
+    this.syncFireGirlVisual();
+  }
+
+  updateFireGirlAnimation(onGround, movingLeft, movingRight) {
+    if (!this.fireGirlMode) return;
+
+    const body = this.player.body;
+    if (onGround) {
+      this.fireGirlDoubleJumpPlaying = false;
+      if (movingLeft) this.showFireGirl("firegirl-run-left");
+      else if (movingRight) this.showFireGirl("firegirl-run-right");
+      else this.showFireGirl("firegirl-idle");
+      return;
+    }
+
+    if (this.fireGirlDoubleJumpPlaying) return;
+    if (body.velocity.y > 0) {
+      this.showFireGirl("firegirl-fall");
+      return;
+    }
+    if (
+      this.jumpCount === 1 &&
+      this.fireGirlAnimKey === "firegirl-jump" &&
+      this.fireGirlVisual.anims.isPlaying
+    ) {
+      return;
+    }
+    this.showFireGirl("firegirl-rise");
+  }
+
   update() {
     if (this.gameOver) return;
 
@@ -2173,6 +2404,8 @@ export default class GameScene extends Phaser.Scene {
     // Press H to switch between the original hero and the hamster.
     if (Phaser.Input.Keyboard.JustDown(this.hamsterToggleKey)) {
       this.hamsterMode = !this.hamsterMode;
+      this.fireGirlMode = false;
+      this.hideFireGirlVisual();
       this.player.anims.stop();
 
       if (this.hamsterMode) {
@@ -2217,41 +2450,72 @@ export default class GameScene extends Phaser.Scene {
     if (goLeft) {
       this.player.setVelocityX(-moveSpeed);
 
-      if (!this.hamsterMode && !this.roboMode) {
+      if (!this.hamsterMode && !this.roboMode && !this.fireGirlMode) {
         this.player.anims.play("walk", true);
       }
 
-      this.player.setFlipX(this.roboMode ? false : this.hamsterMode);
+      this.player.setFlipX(
+        this.roboMode ? false : this.fireGirlMode ? true : this.hamsterMode,
+      );
     } else if (goRight) {
       this.player.setVelocityX(moveSpeed);
 
-      if (!this.hamsterMode && !this.roboMode) {
+      if (!this.hamsterMode && !this.roboMode && !this.fireGirlMode) {
         this.player.anims.play("walk", true);
       }
 
-      this.player.setFlipX(this.roboMode ? false : !this.hamsterMode);
+      this.player.setFlipX(
+        this.roboMode ? false : this.fireGirlMode ? false : !this.hamsterMode,
+      );
     } else {
       this.player.setVelocityX(0);
 
-      if (!this.hamsterMode && !this.roboMode) {
+      if (!this.hamsterMode && !this.roboMode && !this.fireGirlMode) {
         this.player.anims.play("idle", true);
       }
     }
 
-    // Jump: two tiny grace periods make it feel responsive
+    // Jump: buffered/coyote input for every character, plus a second Fire Girl jump in mid-air.
     //   • jump buffer: a press just BEFORE landing still counts (130 ms)
     //   • coyote time: a press just AFTER running off a ledge still counts (100 ms)
     // Touch taps record _jumpPressedAt themselves in createMobileControls().
     const now = performance.now();
     if (this.jumpKeys.some((key) => Phaser.Input.Keyboard.JustDown(key)))
       this._jumpPressedAt = now;
-    if (this.player.body.touching.down) this._lastGroundedAt = now;
+    const body = this.player.body;
+    const physicallyGrounded = body.touching.down && body.velocity.y >= 0;
+    if (physicallyGrounded) {
+      this.jumpCount = 0;
+      this._lastGroundedAt = now;
+    }
 
-    if (now - this._jumpPressedAt <= 130 && now - this._lastGroundedAt <= 100) {
-      this.player.setVelocityY(inQuicksand ? -420 : -600); // higher to clear platforms with strong gravity (a small hop out of quicksand)
-      SoundManager.play("jump");
-      this._jumpPressedAt = -Infinity; // this press is used up
-      this._lastGroundedAt = -Infinity; // so no second jump in mid-air
+    const jumpBuffered = now - this._jumpPressedAt <= 130;
+    if (jumpBuffered) {
+      const firstJumpAvailable =
+        this.jumpCount === 0 && now - this._lastGroundedAt <= 100;
+      const secondJumpAvailable =
+        this.fireGirlMode && this.jumpCount === 1 && !physicallyGrounded;
+
+      if (firstJumpAvailable || secondJumpAvailable) {
+        this.jumpCount = Math.min(2, this.jumpCount + 1);
+        body.setVelocityY(
+          secondJumpAvailable ? -600 : inQuicksand ? -420 : -600,
+        );
+        SoundManager.play("jump");
+        this._jumpPressedAt = -Infinity;
+        this._lastGroundedAt = -Infinity;
+
+        if (this.fireGirlMode) {
+          if (secondJumpAvailable) {
+            this.fireGirlDoubleJumpPlaying = true;
+            this.showFireGirl("firegirl-double-jump", true);
+          } else {
+            this.showFireGirl("firegirl-jump", true);
+          }
+        }
+      } else if (this.fireGirlMode && this.jumpCount >= 2) {
+        this._jumpPressedAt = -Infinity;
+      }
     }
 
     // Heavier gravity on the way DOWN (same jump height, quicker landing)
@@ -2259,7 +2523,7 @@ export default class GameScene extends Phaser.Scene {
       this.player.body.velocity.y > 0 && !this.player.body.touching.down;
     this.player.body.setGravityY(falling ? FALL_GRAVITY : RISE_GRAVITY);
 
-    const onGround = this.player.body.touching.down;
+    const onGround = body.touching.down && body.velocity.y >= 0;
     if (this.hamsterMode) {
       if (!onGround || this.player.body.velocity.y < 0) {
         this.playHamsterJump(this.player.body.velocity.y > 0);
@@ -2277,6 +2541,7 @@ export default class GameScene extends Phaser.Scene {
       else if (goRight) this.playRoboRun("right");
       else if (!landing) this.playRoboIdle(); // let the 2-frame landing clip finish first
     }
+    this.updateFireGirlAnimation(onGround, goLeft, goRight);
     if (this.wasInAir && onGround) {
       Particles.landDust(this, this.player.x, this.player.y + 20);
     }
@@ -2518,8 +2783,13 @@ export default class GameScene extends Phaser.Scene {
     this.player.setVelocityX(220);
     if (this.hamsterMode) this.playHamsterRun();
     else if (this.roboMode) this.playRoboRun("right");
-    else this.player.anims.play("walk", true);
-    this.player.setFlipX(this.roboMode ? false : !this.hamsterMode);
+    else if (this.fireGirlMode) {
+      this.player.setFlipX(false);
+      this.showFireGirl("firegirl-run-right");
+    } else this.player.anims.play("walk", true);
+    if (!this.fireGirlMode) {
+      this.player.setFlipX(this.roboMode ? false : !this.hamsterMode);
+    }
     body.setGravityY(
       body.velocity.y > 0 && !body.touching.down ? FALL_GRAVITY : RISE_GRAVITY,
     );
@@ -2550,6 +2820,12 @@ export default class GameScene extends Phaser.Scene {
       !["fall", "lava", "toxic", "quicksand"].includes(cause)
     )
       return;
+    this.jumpCount = 0;
+    this._jumpPressedAt = -Infinity;
+    this._lastGroundedAt = -Infinity;
+    this.fireGirlDoubleJumpPlaying = false;
+    this.fireGirlAnimKey = null;
+    this.fireGirlVisual.anims.stop();
     this.tweens.killTweensOf(this.player); // stop the old blink, so it can't end the new one early
     SoundManager.play("hit");
     Particles.deathBurst(this, this.player.x, this.player.y);
@@ -2609,6 +2885,8 @@ export default class GameScene extends Phaser.Scene {
 
   triggerGameOver(cause) {
     this.gameOver = true;
+    this.jumpCount = 0;
+    this.fireGirlDoubleJumpPlaying = false;
     SoundManager.play("gameover");
     SoundManager.stopBackground();
     this.hamsterIdleVisual.anims.stop();
@@ -2616,6 +2894,7 @@ export default class GameScene extends Phaser.Scene {
     this.hamsterJumpVisual.anims.stop();
     this.hamsterJumpVisual.setVisible(false);
     this.hideRoboVisual();
+    this.hideFireGirlVisual();
     this.player.setVisible(false);
     this.player.setVelocityX(0);
     this.player.setVelocityY(0);
