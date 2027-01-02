@@ -715,9 +715,6 @@ export default class GameScene extends Phaser.Scene {
       this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE),
       this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W),
     ];
-    this.hamsterToggleKey = this.input.keyboard.addKey(
-      Phaser.Input.Keyboard.KeyCodes.H,
-    );
     this.hamsterMode = false;
     this.roboMode = false;
     this.wasInAir = false;
@@ -2413,38 +2410,6 @@ export default class GameScene extends Phaser.Scene {
       // below world bottom
       this.loseLife("fall");
       return;
-    }
-
-    // Press H to switch between the original hero and the hamster.
-    if (Phaser.Input.Keyboard.JustDown(this.hamsterToggleKey)) {
-      this.hamsterMode = !this.hamsterMode;
-      this.fireGirlMode = false;
-      this.hideFireGirlVisual();
-      this.player.anims.stop();
-
-      if (this.hamsterMode) {
-        this.roboMode = false;
-        this.setPlayerAppearance(
-          "hamsterRun",
-          0,
-          HAMSTER_DISPLAY_SIZE,
-          HAMSTER_DISPLAY_SIZE,
-          HAMSTER_FOOT_OFFSET,
-        );
-        this.playHamsterIdle();
-        localStorage.setItem("selectedCharacter", "hamster");
-      } else {
-        this.roboMode = false;
-        this.hideRoboVisual();
-        this.hamsterIdleVisual.anims.stop();
-        this.hamsterIdleVisual.setVisible(false);
-        this.hamsterJumpVisual.anims.stop();
-        this.hamsterJumpVisual.setVisible(false);
-        this.player.setVisible(true);
-        this.setPlayerAppearance("player", undefined, 32, 48);
-        this.player.anims.play("idle", true);
-        localStorage.setItem("selectedCharacter", "oni");
-      }
     }
 
     // Movement — keyboard OR mobile buttons
